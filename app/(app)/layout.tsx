@@ -1,7 +1,7 @@
 import { requireUser } from "@/lib/session";
 import Sidebar from "@/components/layout/Sidebar";
 
-export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
 
   return (

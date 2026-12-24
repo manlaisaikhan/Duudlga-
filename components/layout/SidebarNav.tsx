@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 
 const ITEMS = [
   { href: "/dashboard", label: "Хяналт", icon: "▦" },
+  { href: "/vocabulary", label: "Үгийн сан", icon: "📚" },
   { href: "/", label: "Дасгал", icon: "🎙" },
   { href: "/onboarding?edit=1", label: "Түвшин солих", icon: "⚙" },
 ];
