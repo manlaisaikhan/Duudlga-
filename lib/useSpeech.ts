@@ -154,20 +154,44 @@ export function useSpeech(onResult: (outcome: SpeechOutcome) => void, lang = "en
   return { supported, listening, interim, error, start, stop, setError };
 }
 
-let currentAudio: HTMLAudioElement | null = null;
-let currentUrl: string | null = null;
+let audioContext: AudioContext | null = null;
+let activeSources: AudioBufferSourceNode[] = [];
 let speakToken = 0;
+
+type AudioContextCtor = new () => AudioContext;
+
+function getContext(): AudioContext | null {
+  if (typeof window === "undefined") return null;
+  const w = window as unknown as { AudioContext?: AudioContextCtor; webkitAudioContext?: AudioContextCtor };
+  const Ctor = w.AudioContext ?? w.webkitAudioContext;
+  if (!Ctor) return null;
+  if (!audioContext) audioContext = new Ctor();
+  if (audioContext.state === "suspended") void audioContext.resume().catch(() => undefined);
+  return audioContext;
+}
+
+function playBuffer(context: AudioContext, buffer: AudioBuffer) {
+  const source = context.createBufferSource();
+  source.buffer = buffer;
+  source.connect(context.destination);
+  source.onended = () => {
+    activeSources = activeSources.filter((item) => item !== source);
+  };
+  source.start();
+  activeSources.push(source);
+}
 
 export function stopSpeaking() {
   speakToken += 1;
-  if (currentAudio) {
-    currentAudio.pause();
-    currentAudio = null;
+  for (const source of activeSources) {
+    try {
+      source.stop();
+    } catch {
+      /* ignore */
+    }
+    source.disconnect();
   }
-  if (currentUrl) {
-    URL.revokeObjectURL(currentUrl);
-    currentUrl = null;
-  }
+  activeSources = [];
   if (typeof window !== "undefined" && window.speechSynthesis) {
     window.speechSynthesis.cancel();
   }
@@ -186,17 +210,43 @@ function browserSpeak(clean: string, rate: number) {
 }
 
 /**
- * Эхлээд серверийн ChatTTS (`/api/tts`)-ийг оролдоно. Сервер тохируулаагүй
- * эсвэл алдаа гарвал браузерын speechSynthesis руу буцна.
+ * Дуу хоолойн дараалал:
+ * 1. tiny-voca — браузер дээр шууд ажилладаг жижиг загвар (public/tiny-voca)
+ * 2. ChatTTS — CHATTTS_API_URL тохируулсан үед /api/tts
+ * 3. Браузерын speechSynthesis — сүүлийн нөөц
  */
 export async function speak(text: string, rate = 0.85) {
   if (typeof window === "undefined") return;
   const clean = text.replace(/[/]/g, " ").trim();
   if (!clean) return;
 
+  // Хэрэглэгчийн товшилтын үед AudioContext-ийг сэрээж авах (Safari/Chrome).
+  const context = getContext();
   stopSpeaking();
   const token = speakToken;
 
+  // 1. tiny-voca
+  try {
+    const { synthesizeTinyVoca } = await import("@/lib/tinyVoca");
+    const { audio, sampleRate } = await synthesizeTinyVoca(
+      clean,
+      "M2",
+      Math.min(1.25, Math.max(0.75, rate)),
+    );
+    if (token !== speakToken) return;
+    if (context && context.state === "running" && audio.length) {
+      const buffer = context.createBuffer(1, audio.length, sampleRate);
+      buffer.copyToChannel(new Float32Array(audio), 0);
+      playBuffer(context, buffer);
+      return;
+    }
+  } catch {
+    /* tiny-voca боломжгүй — дараагийн сонголт */
+  }
+
+  if (token !== speakToken) return;
+
+  // 2. ChatTTS сервер
   try {
     const response = await fetch("/api/tts", {
       method: "POST",
@@ -205,25 +255,17 @@ export async function speak(text: string, rate = 0.85) {
     });
     if (token !== speakToken) return;
     const type = response.headers.get("content-type") ?? "";
-    if (response.ok && type.startsWith("audio/")) {
-      const blob = await response.blob();
+    if (response.ok && type.startsWith("audio/") && context) {
+      const data = await response.arrayBuffer();
       if (token !== speakToken) return;
-      const url = URL.createObjectURL(blob);
-      const audio = new Audio(url);
-      currentAudio = audio;
-      currentUrl = url;
-      audio.onended = audio.onerror = () => {
-        if (currentAudio === audio) {
-          currentAudio = null;
-          URL.revokeObjectURL(url);
-          if (currentUrl === url) currentUrl = null;
-        }
-      };
-      await audio.play();
-      return;
+      const decoded = await context.decodeAudioData(data);
+      if (token === speakToken && context.state === "running") {
+        playBuffer(context, decoded);
+        return;
+      }
     }
   } catch {
-    /* ChatTTS боломжгүй — браузерын дуу хоолой ашиглана */
+    /* ChatTTS боломжгүй — браузерын дуу хоолой */
   }
 
   if (token !== speakToken) return;
