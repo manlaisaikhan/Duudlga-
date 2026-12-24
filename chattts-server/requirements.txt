@@ -1,0 +1,5 @@
+fastapi
+uvicorn[standard]
+numpy
+# ChatTTS-ийн хамаарал (torch, torchaudio, transformers гэх мэт) нь
+# https://github.com/2noise/ChatTTS/blob/main/requirements.txt файлаас суулгана.

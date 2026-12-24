@@ -154,14 +154,78 @@ export function useSpeech(onResult: (outcome: SpeechOutcome) => void, lang = "en
   return { supported, listening, interim, error, start, stop, setError };
 }
 
-export function speak(text: string, rate = 0.85) {
+let currentAudio: HTMLAudioElement | null = null;
+let currentUrl: string | null = null;
+let speakToken = 0;
+
+export function stopSpeaking() {
+  speakToken += 1;
+  if (currentAudio) {
+    currentAudio.pause();
+    currentAudio = null;
+  }
+  if (currentUrl) {
+    URL.revokeObjectURL(currentUrl);
+    currentUrl = null;
+  }
+  if (typeof window !== "undefined" && window.speechSynthesis) {
+    window.speechSynthesis.cancel();
+  }
+}
+
+function browserSpeak(clean: string, rate: number) {
   if (typeof window === "undefined" || !window.speechSynthesis) return;
   window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(text.replace(/[/]/g, " "));
+  const utterance = new SpeechSynthesisUtterance(clean);
   utterance.lang = "en-US";
   utterance.rate = rate;
   const voices = window.speechSynthesis.getVoices();
   const voice = voices.find((v) => v.lang === "en-US") ?? voices.find((v) => v.lang.startsWith("en"));
   if (voice) utterance.voice = voice;
   window.speechSynthesis.speak(utterance);
+}
+
+/**
+ * Эхлээд серверийн ChatTTS (`/api/tts`)-ийг оролдоно. Сервер тохируулаагүй
+ * эсвэл алдаа гарвал браузерын speechSynthesis руу буцна.
+ */
+export async function speak(text: string, rate = 0.85) {
+  if (typeof window === "undefined") return;
+  const clean = text.replace(/[/]/g, " ").trim();
+  if (!clean) return;
+
+  stopSpeaking();
+  const token = speakToken;
+
+  try {
+    const response = await fetch("/api/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: clean, speed: Math.round(rate * 5) }),
+    });
+    if (token !== speakToken) return;
+    const type = response.headers.get("content-type") ?? "";
+    if (response.ok && type.startsWith("audio/")) {
+      const blob = await response.blob();
+      if (token !== speakToken) return;
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      currentAudio = audio;
+      currentUrl = url;
+      audio.onended = audio.onerror = () => {
+        if (currentAudio === audio) {
+          currentAudio = null;
+          URL.revokeObjectURL(url);
+          if (currentUrl === url) currentUrl = null;
+        }
+      };
+      await audio.play();
+      return;
+    }
+  } catch {
+    /* ChatTTS боломжгүй — браузерын дуу хоолой ашиглана */
+  }
+
+  if (token !== speakToken) return;
+  browserSpeak(clean, rate);
 }
