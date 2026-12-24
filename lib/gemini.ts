@@ -70,6 +70,55 @@ Return the JSON now.`;
   };
 }
 
+export type SpeechCheck = {
+  transcript: string;
+  feedback: string[];
+};
+
+const SPEECH_SYSTEM = `You check the English pronunciation of Mongolian learners.
+You get one short recording and the reference text the learner had to read.
+Rules:
+- transcript: write exactly what you hear, in normal English spelling.
+- feedback: 1-3 short sentences in Mongolian. Name the exact words or sounds that were unclear or different.
+- If the learner said everything clearly, say so.
+- Do not give a numeric score.
+
+Return only JSON with keys: transcript (string), feedback (array of strings).`;
+
+/** Бичлэгийг Gemini-ээр сонсуулж, хэлсэн үгийг нь гаргуулна. */
+export async function checkSpeech(wav: Uint8Array, referenceText: string): Promise<SpeechCheck> {
+  const ai = client();
+  const response = await ai.models.generateContent({
+    model: MODEL,
+    contents: [
+      {
+        role: "user",
+        parts: [
+          { inlineData: { mimeType: "audio/wav", data: Buffer.from(wav).toString("base64") } },
+          { text: `Reference text: "${referenceText}"\nListen to the audio and return the JSON now.` },
+        ],
+      },
+    ],
+    config: {
+      systemInstruction: SPEECH_SYSTEM,
+      responseMimeType: "application/json",
+      temperature: 0.2,
+    },
+  });
+
+  const parsed = parseJson(response.text ?? "");
+  if (!parsed) throw new Error("AI бичлэгийг ойлгосонгүй. Дахин хэлээрэй.");
+
+  const feedback = Array.isArray(parsed.feedback)
+    ? parsed.feedback.map((line) => String(line).trim()).filter(Boolean)
+    : [];
+
+  return {
+    transcript: String(parsed.transcript ?? "").trim(),
+    feedback: feedback.slice(0, 3),
+  };
+}
+
 export async function translateToMongolian(text: string): Promise<string> {
   const ai = client();
   const response = await ai.models.generateContent({

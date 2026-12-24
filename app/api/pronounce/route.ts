@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { assessWithAzure, azureConfigured } from "@/lib/azure";
+import { checkSpeech, geminiConfigured } from "@/lib/gemini";
 import { savePracticeResult } from "@/lib/practice-save";
 import { analyze } from "@/lib/scoring";
 
@@ -11,7 +12,7 @@ export const maxDuration = 60;
 export async function GET() {
   const session = await auth();
   if (!session?.user?.id) return NextResponse.json({ error: "Нэвтрэх шаардлагатай." }, { status: 401 });
-  return NextResponse.json({ azure: azureConfigured });
+  return NextResponse.json({ azure: azureConfigured, gemini: geminiConfigured });
 }
 
 function label(score: number) {
@@ -30,13 +31,6 @@ export async function POST(request: Request) {
 
   try {
     if (contentType.includes("multipart/form-data")) {
-      if (!azureConfigured) {
-        return NextResponse.json(
-          { error: "Azure Speech тохируулаагүй байна. .env.local файлд AZURE_SPEECH_KEY болон AZURE_SPEECH_REGION оруулна уу." },
-          { status: 503 },
-        );
-      }
-
       const form = await request.formData();
       const audio = form.get("audio");
       const text = String(form.get("text") ?? "").trim();
@@ -49,26 +43,85 @@ export async function POST(request: Request) {
       if (audio.size > 8 * 1024 * 1024) return NextResponse.json({ error: "Бичлэг хэт том байна (8MB хязгаар)." }, { status: 400 });
 
       const wav = new Uint8Array(await audio.arrayBuffer());
-      const result = await assessWithAzure(wav, text);
+
+      if (azureConfigured) {
+        const result = await assessWithAzure(wav, text);
+
+        const saved = await savePracticeResult({
+          userId,
+          kind,
+          elementId,
+          text,
+          transcript: result.transcript,
+          overall: result.overall,
+          accuracy: result.accuracy,
+          fluency: result.fluency,
+          completeness: result.completeness,
+          pronunciation: result.pronunciation,
+          words: result.words,
+          phonemes: result.phonemes,
+          feedback: result.feedback,
+          provider: result.provider,
+        });
+
+        return NextResponse.json({ result: { ...result, label: label(result.overall) }, saved });
+      }
+
+      if (!geminiConfigured) {
+        return NextResponse.json(
+          {
+            error:
+              "Аудио үнэлгээ тохируулагдаагүй байна. GEMINI_API_KEY (эсвэл AZURE_SPEECH_KEY + AZURE_SPEECH_REGION) оруулна уу.",
+          },
+          { status: 503 },
+        );
+      }
+
+      // Gemini бичлэгийг сонсоод, оноог өөрсдийн харьцуулалтаар гаргана.
+      const heard = await checkSpeech(wav, text);
+      if (!heard.transcript) {
+        return NextResponse.json(
+          { error: "Бичлэгээс үг сонсогдсонгүй. Микрофондоо ойрхон, чанга хэлээрэй." },
+          { status: 400 },
+        );
+      }
+
+      const analysis = analyze(text, heard.transcript);
+      const feedback = [...heard.feedback, ...analysis.feedback].slice(0, 4);
 
       const saved = await savePracticeResult({
         userId,
         kind,
         elementId,
         text,
-        transcript: result.transcript,
-        overall: result.overall,
-        accuracy: result.accuracy,
-        fluency: result.fluency,
-        completeness: result.completeness,
-        pronunciation: result.pronunciation,
-        words: result.words,
-        phonemes: result.phonemes,
-        feedback: result.feedback,
-        provider: result.provider,
+        transcript: analysis.heard,
+        overall: analysis.overall,
+        accuracy: analysis.accuracy,
+        fluency: analysis.fluency,
+        completeness: analysis.completeness,
+        pronunciation: analysis.pronunciation,
+        words: analysis.words,
+        phonemes: [],
+        feedback,
+        provider: "gemini-audio",
       });
 
-      return NextResponse.json({ result: { ...result, label: label(result.overall) }, saved });
+      return NextResponse.json({
+        result: {
+          provider: "gemini-audio",
+          transcript: analysis.heard,
+          overall: analysis.overall,
+          accuracy: analysis.accuracy,
+          fluency: analysis.fluency,
+          completeness: analysis.completeness,
+          pronunciation: analysis.pronunciation,
+          words: analysis.words,
+          phonemes: [],
+          feedback,
+          label: analysis.label,
+        },
+        saved,
+      });
     }
 
     // Azure байхгүй үед хөтчийн танилтын үр дүнгээр бодит оноо гаргана.

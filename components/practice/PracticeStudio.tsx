@@ -90,7 +90,7 @@ function Metric({ label, value }: { label: string; value: number }) {
 export default function PracticeStudio({ sentences, words, level }: { sentences: PracticeItem[]; words: PracticeItem[]; level: string }) {
   const [mode, setMode] = useState<"sentence" | "word">(sentences.length ? "sentence" : "word");
   const [index, setIndex] = useState(0);
-  const [azure, setAzure] = useState<boolean | null>(null);
+  const [engine, setEngine] = useState<"azure" | "gemini" | "browser" | null>(null);
   const [result, setResult] = useState<ScoreResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -137,10 +137,10 @@ export default function PracticeStudio({ sentences, words, level }: { sentences:
     let active = true;
     fetch("/api/pronounce")
       .then((res) => res.json())
-      .then((data: { azure?: boolean }) => {
-        if (active) setAzure(Boolean(data.azure));
+      .then((data: { azure?: boolean; gemini?: boolean }) => {
+        if (active) setEngine(data.azure ? "azure" : data.gemini ? "gemini" : "browser");
       })
-      .catch(() => setAzure(false));
+      .catch(() => setEngine("browser"));
     return () => {
       active = false;
     };
@@ -182,7 +182,7 @@ export default function PracticeStudio({ sentences, words, level }: { sentences:
     if (busy) return;
     setResult(null);
     setMessage(null);
-    if (azure === false) {
+    if (engine === "browser") {
       if (speech.listening) speech.stop();
       else speech.start();
       return;
@@ -204,8 +204,8 @@ export default function PracticeStudio({ sentences, words, level }: { sentences:
     setBest(0);
   };
 
-  const listening = azure === false ? speech.listening : recorder.recording;
-  const liveError = azure === false ? speech.error : recorder.error;
+  const listening = engine === "browser" ? speech.listening : recorder.recording;
+  const liveError = engine === "browser" ? speech.error : recorder.error;
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
@@ -216,8 +216,14 @@ export default function PracticeStudio({ sentences, words, level }: { sentences:
             {level} түвшний өгүүлбэр, үгийг уншиж, AI үнэлгээ авна. Оноо таны бүртгэлд хадгалагдана.
           </p>
         </div>
-        <span className={`chip ${azure ? "bg-emerald-500/15 text-emerald-300" : "bg-white/5 text-slate-300"}`}>
-          {azure === null ? "Шалгаж байна…" : azure ? "Azure AI үнэлгээ" : "Хөтчийн танилт"}
+        <span className={`chip ${engine && engine !== "browser" ? "bg-emerald-500/15 text-emerald-300" : "bg-white/5 text-slate-300"}`}>
+          {engine === null
+            ? "Шалгаж байна…"
+            : engine === "azure"
+              ? "Azure AI үнэлгээ"
+              : engine === "gemini"
+                ? "Gemini AI үнэлгээ"
+                : "Хөтчийн танилт"}
         </span>
       </header>
 
@@ -268,7 +274,7 @@ export default function PracticeStudio({ sentences, words, level }: { sentences:
             <button
               type="button"
               onClick={handleRecord}
-              disabled={busy || (azure === false && !speech.supported)}
+              disabled={busy || (engine === "browser" && !speech.supported)}
               className={`btn ${listening ? "btn-record pulse" : "btn-primary"} !px-5 !py-2.5`}
             >
               {listening ? "⏹ Зогсоох" : busy ? "Шинжилж байна…" : "🎙 Хэлж эхлэх"}
@@ -279,12 +285,17 @@ export default function PracticeStudio({ sentences, words, level }: { sentences:
             {best ? <span className="ml-auto text-sm text-emerald-300">Энэ удаагийн дээд: {best}</span> : null}
           </div>
 
-          {azure === false ? (
+          {engine === "browser" ? (
             <p className="mt-3 text-xs text-slate-500">
-              Azure тохируулаагүй тул оноог хөтчийн яриа таних системээр гаргаж байна. Chrome эсвэл Edge ашиглана уу.
+              AI үнэлгээ тохируулаагүй тул оноог хөтчийн яриа таних системээр гаргаж байна. Chrome эсвэл Edge ашиглана уу.
             </p>
           ) : null}
-          {azure === false && speech.interim ? <p className="mt-2 text-sm text-slate-400">Сонсогдож байна: {speech.interim}</p> : null}
+          {engine === "gemini" ? (
+            <p className="mt-3 text-xs text-slate-500">
+              Бичлэгийг Gemini сонсоод, оноог үг тус бүрийн харьцуулалтаар гаргана.
+            </p>
+          ) : null}
+          {engine === "browser" && speech.interim ? <p className="mt-2 text-sm text-slate-400">Сонсогдож байна: {speech.interim}</p> : null}
           {liveError ? <p className="mt-3 text-sm text-amber-300">{liveError}</p> : null}
           {message ? <p className="mt-3 text-sm text-rose-300">{message}</p> : null}
         </motion.div>
