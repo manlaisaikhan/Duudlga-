@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { speak, useSpeech, type SpeechOutcome } from "@/lib/useSpeech";
 import { useRecorder } from "@/lib/useRecorder";
@@ -26,6 +26,8 @@ const SENTENCE_EXAMPLES = [
   "Could you tell me how to get to the station?",
   "Practice makes perfect, so don't give up.",
 ];
+
+type BankItem = { text: string; translation: string };
 
 function scoreColor(score: number) {
   if (score >= 85) return "text-emerald-300";
@@ -90,10 +92,12 @@ export default function PronunciationChecker({
   initialText = "",
   initialMode = "word",
   language = "ENGLISH",
+  bank,
 }: {
   initialText?: string;
   initialMode?: "word" | "sentence";
   language?: Language;
+  bank?: { words: BankItem[]; sentences: BankItem[] };
 }) {
   const lang = speechLang(language);
   const [mode, setMode] = useState<"word" | "sentence">(initialMode);
@@ -102,7 +106,10 @@ export default function PronunciationChecker({
   const [result, setResult] = useState<ScoreResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const recorder = useRecorder();
+  const [pickerOpen, setPickerOpen] = useState(true);
+  const [pickerQuery, setPickerQuery] = useState("");
+  const autoStopRef = useRef<(blob: Blob) => void>(() => undefined);
+  const recorder = useRecorder((blob) => autoStopRef.current(blob));
 
   useEffect(() => {
     let active = true;
@@ -192,6 +199,29 @@ export default function PronunciationChecker({
     [cleanText, mode],
   );
 
+  // Бичлэг 30 сек хүрч автоматаар зогсоход мөн илгээнэ.
+  autoStopRef.current = (blob) => {
+    void submitAudio(blob);
+  };
+
+  const bankList = mode === "word" ? (bank?.words ?? []) : (bank?.sentences ?? []);
+  const filteredBank = useMemo(() => {
+    const q = pickerQuery.trim().toLowerCase();
+    if (!q) return bankList;
+    return bankList.filter(
+      (item) => item.text.toLowerCase().includes(q) || item.translation.toLowerCase().includes(q),
+    );
+  }, [bankList, pickerQuery]);
+
+  const changeMode = (next: "word" | "sentence") => {
+    if (next === mode) return;
+    setMode(next);
+    setResult(null);
+    setMessage(null);
+    setPickerQuery("");
+    setText((prev) => (next === "word" && /\s/.test(prev.trim()) ? "" : prev));
+  };
+
   const handleRecord = async () => {
     if (busy) return;
     if (!cleanText()) return;
@@ -231,11 +261,7 @@ export default function PronunciationChecker({
           <div className="flex gap-2">
             <button
               type="button"
-              onClick={() => {
-                setMode("word");
-                setResult(null);
-                setMessage(null);
-              }}
+              onClick={() => changeMode("word")}
               className={`chip border px-3 py-1.5 transition ${
                 mode === "word"
                   ? "border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--ink)]"
@@ -246,11 +272,7 @@ export default function PronunciationChecker({
             </button>
             <button
               type="button"
-              onClick={() => {
-                setMode("sentence");
-                setResult(null);
-                setMessage(null);
-              }}
+              onClick={() => changeMode("sentence")}
               className={`chip border px-3 py-1.5 transition ${
                 mode === "sentence"
                   ? "border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--ink)]"
@@ -304,6 +326,54 @@ export default function PronunciationChecker({
           )}
         </div>
 
+        {bankList.length ? (
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setPickerOpen((v) => !v)}
+                className="chip border border-[var(--line)] bg-white/5 text-[var(--ink-muted)] transition hover:border-[var(--accent)]/50"
+              >
+                📋 {mode === "word" ? "Үгнээс сонгох" : "Өгүүлбэрээс сонгох"} ({bankList.length}) {pickerOpen ? "▲" : "▼"}
+              </button>
+              {pickerOpen ? (
+                <input
+                  value={pickerQuery}
+                  onChange={(e) => setPickerQuery(e.target.value)}
+                  placeholder="Хайх: үг эсвэл монгол орчуулга"
+                  className="input-field min-w-[180px] flex-1 !py-2 text-sm"
+                />
+              ) : null}
+            </div>
+            {pickerOpen ? (
+              <div className="grid max-h-48 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+                {filteredBank.map((item) => (
+                  <button
+                    key={item.text}
+                    type="button"
+                    onClick={() => {
+                      setText(item.text);
+                      setResult(null);
+                      setMessage(null);
+                    }}
+                    className={`rounded-xl border px-3 py-2 text-left text-sm transition ${
+                      text === item.text
+                        ? "border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--ink)]"
+                        : "border-[var(--line)] bg-white/5 text-[var(--ink)] hover:border-[var(--accent)]/50"
+                    }`}
+                  >
+                    <span className="block font-semibold">{item.text}</span>
+                    <span className="block truncate text-xs text-[var(--ink-subtle)]">{item.translation}</span>
+                  </button>
+                ))}
+                {!filteredBank.length ? (
+                  <p className="text-xs text-[var(--ink-subtle)]">Хайлтад тохирох зүйл олдсонгүй.</p>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-[var(--ink-subtle)]">Жишээ:</span>
           {(mode === "word" ? WORD_EXAMPLES : SENTENCE_EXAMPLES).map((example) => (
@@ -351,6 +421,11 @@ export default function PronunciationChecker({
         ) : engine === "gemini" ? (
           <p className="text-xs text-[var(--ink-subtle)]">
             Бичлэгийг Gemini сонсоод, оноог үг тус бүрийн харьцуулалтаар гаргана.
+          </p>
+        ) : null}
+        {listening && engine !== "browser" ? (
+          <p className="text-sm text-rose-200">
+            🎙 Бичиж байна… хэлээд ⏹ Зогсоох товч дарна уу. 30 сек хүрвэл автоматаар илгээнэ.
           </p>
         ) : null}
         {engine === "browser" && speech.interim ? (

@@ -221,7 +221,7 @@ function speechSystem(language: string): string {
   return `You check the ${name} pronunciation of Mongolian learners.
 You get one short recording and the reference text the learner had to read.
 Rules:
-- transcript: write exactly what you hear, in ${spelling}.
+- transcript: write what you hear, in ${spelling}. Always give your best guess of the words the learner said, even when the pronunciation is unclear, accented or has mistakes. Only return an empty transcript if the audio has no speech at all (silence or noise).
 - feedback: 1-3 short sentences in Mongolian. Name the exact words or sounds that were unclear or different.
 - If the learner said everything clearly, say so.
 - Do not give a numeric score.

@@ -63,7 +63,8 @@ export default function LessonPlayer({ lesson, language }: { lesson: LessonDetai
   const [completion, setCompletion] = useState<CompleteLessonState | null>(null);
 
   const current = exercises[index] ?? null;
-  const recorder = useRecorder();
+  const autoStopRef = useRef<(blob: Blob) => void>(() => undefined);
+  const recorder = useRecorder((blob) => autoStopRef.current(blob));
   const currentRef = useRef<LessonExercise | null>(current);
   currentRef.current = current;
 
@@ -141,6 +142,7 @@ export default function LessonPlayer({ lesson, language }: { lesson: LessonDetai
     [recordScore],
   );
 
+  // Бичлэг 30 сек хүрч автоматаар зогсоход мөн илгээнэ.
   const speech = useSpeech(submitTranscript, lang);
 
   const submitAudio = useCallback(
@@ -167,6 +169,11 @@ export default function LessonPlayer({ lesson, language }: { lesson: LessonDetai
     },
     [recordScore],
   );
+
+  // Бичлэг 30 сек хүрч автоматаар зогсоход мөн илгээнэ.
+  autoStopRef.current = (blob) => {
+    void submitAudio(blob);
+  };
 
   const handleRecord = async () => {
     if (busy) return;
@@ -560,6 +567,11 @@ export default function LessonPlayer({ lesson, language }: { lesson: LessonDetai
               </p>
             ) : engine === "gemini" ? (
               <p className="text-xs text-[var(--ink-subtle)]">Бичлэгийг Gemini сонсоод, үг тус бүрээр үнэлнэ.</p>
+            ) : null}
+            {listening && engine !== "browser" ? (
+              <p className="text-sm text-rose-200">
+                🎙 Бичиж байна… хэлээд ⏹ Зогсоох товч дарна уу. 30 сек хүрвэл автоматаар илгээнэ.
+              </p>
             ) : null}
             {engine === "browser" && speech.interim ? (
               <p className="text-sm text-[var(--ink-muted)]">Сонсогдож байна: {speech.interim}</p>

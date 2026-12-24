@@ -40,18 +40,19 @@ function encodeWav(samples: Float32Array, sampleRate: number): Blob {
   writeText(36, "data");
   view.setUint32(40, data.length * 2, true);
 
-  let offset = 44;
   for (let i = 0; i < data.length; i++) {
     const s = Math.max(-1, Math.min(1, data[i]));
-    view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
-    offset += 2;
+    view.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
   }
 
   return new Blob([buffer], { type: "audio/wav" });
 }
 
-/** Микрофоноос 16 kHz PCM бичиж WAV болгоно (Azure-д илгээхэд). */
-export function useRecorder() {
+/**
+ * Микрофоноос PCM бичиж 16 kHz WAV болгоно.
+ * `onAutoStop` өгвөл дээд хугацаа (анхдагч 30 сек) хүрэхэд бичлэгийг өөрөө илгээнэ.
+ */
+export function useRecorder(onAutoStop?: (blob: Blob) => void, maxMs = 30000) {
   const [recording, setRecording] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const chunks = useRef<Float32Array[]>([]);
@@ -60,6 +61,8 @@ export function useRecorder() {
   const node = useRef<ScriptProcessorNode | null>(null);
   const rate = useRef(TARGET_RATE);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const autoStopRef = useRef(onAutoStop);
+  autoStopRef.current = onAutoStop;
 
   const cleanup = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
@@ -106,7 +109,14 @@ export function useRecorder() {
         window.AudioContext ??
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtor) throw new Error("Энэ хөтөч бичлэгийг дэмжихгүй байна.");
-      const ctx = new AudioCtor({ sampleRate: TARGET_RATE });
+
+      // Зарим хөтөч (Safari/iOS) 16 kHz AudioContext дэмждэггүй — анхдагч хурдаар бичээд WAV болгохдоо хөрвүүлнэ.
+      let ctx: AudioContext;
+      try {
+        ctx = new AudioCtor({ sampleRate: TARGET_RATE });
+      } catch {
+        ctx = new AudioCtor();
+      }
       context.current = ctx;
       rate.current = ctx.sampleRate;
       await ctx.resume();
@@ -122,19 +132,23 @@ export function useRecorder() {
 
       setRecording(true);
       timer.current = setTimeout(() => {
-        void stop();
-      }, 20000);
+        void stop().then((blob) => {
+          if (blob && autoStopRef.current) autoStopRef.current(blob);
+        });
+      }, maxMs);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Микрофон нээж чадсангүй.";
-      setError(
-        message.includes("Permission") || message.includes("denied")
+      const raw = err instanceof Error ? err.message : "";
+      const message =
+        raw.includes("Permission") || raw.includes("denied") || raw.includes("NotAllowed")
           ? "Микрофоны зөвшөөрөл өгөөгүй байна. Браузерын хаягийн зүүн талын тэмдгээс зөвшөөрнө үү."
-          : message,
-      );
+          : raw.includes("NotFound") || raw.includes("Devices")
+            ? "Микрофон олдсонгүй. Төхөөрөмжөө шалгана уу."
+            : raw || "Микрофон нээж чадсангүй.";
+      setError(message);
       cleanup();
       setRecording(false);
     }
-  }, [cleanup, stop]);
+  }, [cleanup, stop, maxMs]);
 
   return { recording, error, start, stop, setError };
 }

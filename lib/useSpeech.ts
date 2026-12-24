@@ -44,6 +44,9 @@ function getConstructor(): Constructor | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
+const SILENCE_STOP_MS = 2600;
+const MAX_LISTEN_MS = 15000;
+
 export function useSpeech(onResult: (outcome: SpeechOutcome) => void, lang = "en-US") {
   const callback = useRef(onResult);
   callback.current = onResult;
@@ -54,18 +57,29 @@ export function useSpeech(onResult: (outcome: SpeechOutcome) => void, lang = "en
   const [error, setError] = useState<string | null>(null);
   const recognition = useRef<RecognitionLike | null>(null);
   const startedAt = useRef(0);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const silenceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const maxTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const finalTextRef = useRef("");
+  const liveTextRef = useRef("");
 
   useEffect(() => {
     setSupported(getConstructor() !== null);
     return () => {
-      if (timer.current) clearTimeout(timer.current);
+      if (silenceTimer.current) clearTimeout(silenceTimer.current);
+      if (maxTimer.current) clearTimeout(maxTimer.current);
       try {
         recognition.current?.abort();
       } catch {
         /* ignore */
       }
     };
+  }, []);
+
+  const clearTimers = useCallback(() => {
+    if (silenceTimer.current) clearTimeout(silenceTimer.current);
+    if (maxTimer.current) clearTimeout(maxTimer.current);
+    silenceTimer.current = null;
+    maxTimer.current = null;
   }, []);
 
   const stop = useCallback(() => {
@@ -85,28 +99,41 @@ export function useSpeech(onResult: (outcome: SpeechOutcome) => void, lang = "en
 
     setError(null);
     setInterim("");
+    clearTimers();
+    finalTextRef.current = "";
+    liveTextRef.current = "";
 
     const rec = new Ctor();
     rec.lang = lang;
     rec.interimResults = true;
-    rec.continuous = false;
-    rec.maxAlternatives = 3;
+    rec.continuous = true;
+    rec.maxAlternatives = 1;
 
-    let finalText = "";
-    let confidence = 0;
+    const scheduleSilenceStop = () => {
+      if (silenceTimer.current) clearTimeout(silenceTimer.current);
+      silenceTimer.current = setTimeout(() => {
+        try {
+          rec.stop();
+        } catch {
+          /* ignore */
+        }
+      }, SILENCE_STOP_MS);
+    };
 
     rec.onresult = (event) => {
       let live = "";
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const result = event.results[i];
+        const transcript = result[0]?.transcript ?? "";
         if (result.isFinal) {
-          finalText = `${finalText} ${result[0].transcript}`.trim();
-          confidence = Math.max(confidence, result[0].confidence || 0);
+          finalTextRef.current = `${finalTextRef.current} ${transcript}`.trim();
         } else {
-          live = `${live} ${result[0].transcript}`.trim();
+          live = `${live} ${transcript}`.trim();
         }
       }
+      liveTextRef.current = live;
       setInterim(live);
+      scheduleSilenceStop();
     };
 
     rec.onerror = (event) => {
@@ -114,7 +141,7 @@ export function useSpeech(onResult: (outcome: SpeechOutcome) => void, lang = "en
         "not-allowed": "Микрофоны зөвшөөрөл өгөөгүй байна. Браузерын тохиргооноос зөвшөөрнө үү.",
         "service-not-allowed": "Микрофоны зөвшөөрөл хаагдсан байна.",
         "no-speech": "Юу ч сонсогдсонгүй. Дахин чанга хэлээрэй.",
-        network: "Сүлжээний алдаа. Интернэт холболтоо шалгана уу.",
+        network: "Хөтчийн яриа таних сүлжээнд холбогдсонгүй. Дахин оролдоно уу.",
         aborted: "",
       };
       const message = map[event.error] ?? `Алдаа: ${event.error}`;
@@ -122,14 +149,14 @@ export function useSpeech(onResult: (outcome: SpeechOutcome) => void, lang = "en
     };
 
     rec.onend = () => {
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = null;
+      clearTimers();
       recognition.current = null;
       setListening(false);
       setInterim("");
+      const transcript = (finalTextRef.current || liveTextRef.current).trim();
       callback.current({
-        transcript: finalText.trim(),
-        confidence,
+        transcript,
+        confidence: 1,
         durationMs: Date.now() - startedAt.current,
       });
     };
@@ -139,17 +166,17 @@ export function useSpeech(onResult: (outcome: SpeechOutcome) => void, lang = "en
     try {
       rec.start();
       setListening(true);
-      timer.current = setTimeout(() => {
+      maxTimer.current = setTimeout(() => {
         try {
           rec.stop();
         } catch {
           /* ignore */
         }
-      }, 12000);
+      }, MAX_LISTEN_MS);
     } catch {
       setError("Микрофоныг эхлүүлж чадсангүй. Дахин оролдоно уу.");
     }
-  }, [lang]);
+  }, [lang, clearTimers]);
 
   return { supported, listening, interim, error, start, stop, setError };
 }
@@ -157,6 +184,7 @@ export function useSpeech(onResult: (outcome: SpeechOutcome) => void, lang = "en
 let audioContext: AudioContext | null = null;
 let activeSources: AudioBufferSourceNode[] = [];
 let speakToken = 0;
+const audioCache = new Map<string, AudioBuffer>();
 
 type AudioContextCtor = new () => AudioContext;
 
@@ -210,11 +238,44 @@ function browserSpeak(clean: string, rate: number, lang = "en-US") {
   window.speechSynthesis.speak(utterance);
 }
 
+/** Google Translate дуу хоолой — англи, солонгос хоёуланд тод, ойлгомжтой. */
+async function tryGoogleTts(clean: string, langBase: string, context: AudioContext, token: number): Promise<boolean> {
+  const key = `${langBase}|${clean}`;
+  const cached = audioCache.get(key);
+  if (cached) {
+    if (token === speakToken) {
+      if (context.state === "suspended") await context.resume().catch(() => undefined);
+      playBuffer(context, cached);
+    }
+    return true;
+  }
+
+  const response = await fetch("/api/tts/google", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: clean, lang: langBase }),
+  });
+  if (!response.ok) return false;
+  const type = response.headers.get("content-type") ?? "";
+  if (!type.startsWith("audio/")) return false;
+
+  const data = await response.arrayBuffer();
+  if (token !== speakToken) return true;
+  const decoded = await context.decodeAudioData(data);
+  if (audioCache.size > 100) audioCache.clear();
+  audioCache.set(key, decoded);
+  if (token !== speakToken) return true;
+  if (context.state === "suspended") await context.resume().catch(() => undefined);
+  playBuffer(context, decoded);
+  return true;
+}
+
 /**
  * Дуу хоолойн дараалал:
- * 1. tiny-voca — браузер дээр шууд ажилладаг жижиг загвар (public/tiny-voca)
- * 2. ChatTTS — CHATTTS_API_URL тохируулсан үед /api/tts
- * 3. Браузерын speechSynthesis — сүүлийн нөөц
+ * 1. Google Translate TTS (/api/tts/google) — англи + солонгос
+ * 2. tiny-voca — браузер дээр ажилладаг жижиг загвар (зөвхөн англи)
+ * 3. ChatTTS — CHATTTS_API_URL тохируулсан үед /api/tts (зөвхөн англи)
+ * 4. Браузерын speechSynthesis — сүүлийн нөөц
  */
 export async function speak(text: string, rate = 0.85, lang = "en-US") {
   if (typeof window === "undefined") return;
@@ -223,60 +284,68 @@ export async function speak(text: string, rate = 0.85, lang = "en-US") {
 
   stopSpeaking();
   const token = speakToken;
-
-  // tiny-voca болон ChatTTS нь зөвхөн англи хэлтэй тул бусад хэлэнд
-  // шууд браузерын дуу хоолойг ашиглана.
-  if (!lang.toLowerCase().startsWith("en")) {
-    browserSpeak(clean, rate, lang);
-    return;
-  }
-
-  // Хэрэглэгчийн товшилтын үед AudioContext-ийг сэрээж авах (Safari/Chrome).
+  const langBase = lang.toLowerCase().split("-")[0];
+  const googleLang = langBase === "ko" ? "ko" : "en";
   const context = getContext();
 
-  // 1. tiny-voca
-  try {
-    const { synthesizeTinyVoca } = await import("@/lib/tinyVoca");
-    const { audio, sampleRate } = await synthesizeTinyVoca(
-      clean,
-      "M2",
-      Math.min(1.25, Math.max(0.75, rate)),
-    );
-    if (token !== speakToken) return;
-    if (context && context.state === "running" && audio.length) {
-      const buffer = context.createBuffer(1, audio.length, sampleRate);
-      buffer.copyToChannel(new Float32Array(audio), 0);
-      playBuffer(context, buffer);
-      return;
+  // 1. Google Translate
+  if (context) {
+    try {
+      const played = await tryGoogleTts(clean, googleLang, context, token);
+      if (played || token !== speakToken) return;
+    } catch {
+      /* дараагийн нөөц рүү */
     }
-  } catch {
-    /* tiny-voca боломжгүй — дараагийн сонголт */
   }
-
   if (token !== speakToken) return;
 
-  // 2. ChatTTS сервер
-  try {
-    const response = await fetch("/api/tts", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: clean, speed: Math.round(rate * 5) }),
-    });
-    if (token !== speakToken) return;
-    const type = response.headers.get("content-type") ?? "";
-    if (response.ok && type.startsWith("audio/") && context) {
-      const data = await response.arrayBuffer();
+  // 2. tiny-voca (зөвхөн англи)
+  if (langBase === "en") {
+    try {
+      const { synthesizeTinyVoca } = await import("@/lib/tinyVoca");
+      const { audio, sampleRate } = await synthesizeTinyVoca(
+        clean,
+        "M2",
+        Math.min(1.25, Math.max(0.75, rate)),
+      );
       if (token !== speakToken) return;
-      const decoded = await context.decodeAudioData(data);
-      if (token === speakToken && context.state === "running") {
-        playBuffer(context, decoded);
+      if (context && context.state === "running" && audio.length) {
+        const buffer = context.createBuffer(1, audio.length, sampleRate);
+        buffer.copyToChannel(new Float32Array(audio), 0);
+        playBuffer(context, buffer);
         return;
       }
+    } catch {
+      /* tiny-voca боломжгүй — дараагийн сонголт */
     }
-  } catch {
-    /* ChatTTS боломжгүй — браузерын дуу хоолой */
   }
-
   if (token !== speakToken) return;
+
+  // 3. ChatTTS сервер (зөвхөн англи)
+  if (langBase === "en") {
+    try {
+      const response = await fetch("/api/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: clean, speed: Math.round(rate * 5) }),
+      });
+      if (token !== speakToken) return;
+      const type = response.headers.get("content-type") ?? "";
+      if (response.ok && type.startsWith("audio/") && context) {
+        const data = await response.arrayBuffer();
+        if (token !== speakToken) return;
+        const decoded = await context.decodeAudioData(data);
+        if (token === speakToken && context.state === "running") {
+          playBuffer(context, decoded);
+          return;
+        }
+      }
+    } catch {
+      /* ChatTTS боломжгүй — браузерын дуу хоолой */
+    }
+  }
+  if (token !== speakToken) return;
+
+  // 4. Браузер
   browserSpeak(clean, rate, lang);
 }

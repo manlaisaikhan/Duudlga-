@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { speak, useSpeech, type SpeechOutcome } from "@/lib/useSpeech";
 import { useRecorder } from "@/lib/useRecorder";
@@ -111,7 +111,8 @@ export default function PracticeStudio({
   const list = mode === "sentence" ? sentences : words;
   const item = list[index] ?? null;
 
-  const recorder = useRecorder();
+  const autoStopRef = useRef<(blob: Blob) => void>(() => undefined);
+  const recorder = useRecorder((blob) => autoStopRef.current(blob));
 
   const submitTranscript = useCallback(
     async (outcome: SpeechOutcome) => {
@@ -189,6 +190,11 @@ export default function PracticeStudio({
     },
     [item],
   );
+
+  // Бичлэг 30 сек хүрч автоматаар зогсоход мөн илгээнэ.
+  autoStopRef.current = (blob) => {
+    void sendAudio(blob);
+  };
 
   const handleRecord = async () => {
     if (busy) return;
@@ -297,6 +303,11 @@ export default function PracticeStudio({
             {best ? <span className="ml-auto text-sm text-emerald-300">Энэ удаагийн дээд: {best}</span> : null}
           </div>
 
+          {listening && engine !== "browser" ? (
+            <p className="mt-3 text-sm text-rose-200">
+              🎙 Бичиж байна… хэлээд ⏹ Зогсоох товч дарна уу. 30 сек хүрвэл автоматаар илгээнэ.
+            </p>
+          ) : null}
           {engine === "browser" ? (
             <p className="mt-3 text-xs text-slate-500">
               AI үнэлгээ тохируулаагүй тул оноог хөтчийн яриа таних системээр гаргаж байна. Chrome эсвэл Edge ашиглана уу.
