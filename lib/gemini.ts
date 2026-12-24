@@ -267,6 +267,29 @@ export async function checkSpeech(
   };
 }
 
+/** Богино бичлэгийг зөвхөн транскрипт болгон гаргана (AI ярилцлагын микрофон, NeMo байхгүй үеийн нөөц). */
+export async function transcribeAudio(wav: Uint8Array, language = "ENGLISH"): Promise<string> {
+  const ai = client();
+  const target = language === "KOREAN" ? "Korean" : "English";
+  const response = await ai.models.generateContent({
+    model: MODEL,
+    contents: [
+      {
+        role: "user",
+        parts: [
+          { inlineData: { mimeType: "audio/wav", data: Buffer.from(wav).toString("base64") } },
+          {
+            text: `Write the ${target} speech in this audio as {"transcript": "..."}. Best guess for unclear words. Use an empty transcript only if there is no speech.`,
+          },
+        ],
+      },
+    ],
+    config: { responseMimeType: "application/json", temperature: 0.1 },
+  });
+  const parsed = parseJson(response.text ?? "");
+  return String(parsed?.transcript ?? "").trim();
+}
+
 export async function translateToMongolian(text: string): Promise<string> {
   const ai = client();
   const response = await ai.models.generateContent({

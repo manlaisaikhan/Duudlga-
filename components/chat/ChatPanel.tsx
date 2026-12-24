@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { speak, stopSpeaking, useSpeech, type SpeechOutcome } from "@/lib/useSpeech";
+import { useRecorder } from "@/lib/useRecorder";
 import { languageInfo, speechLang, type Language } from "@/lib/languages";
 import { CHAT_MODES, chatModeInfo, type ChatMode, type ChatReport } from "@/lib/chat-modes";
 import { addPersonalWord } from "@/app/(app)/vocabulary/actions";
@@ -145,10 +146,13 @@ export default function ChatPanel({
   const [showReport, setShowReport] = useState(Boolean(initialReport));
   const [reportPending, setReportPending] = useState(false);
   const [reportError, setReportError] = useState<string | null>(null);
+  const [asrConfig, setAsrConfig] = useState<{ nemo: boolean; gemini: boolean } | null>(null);
+  const [voiceBusy, setVoiceBusy] = useState(false);
 
   const bottom = useRef<HTMLDivElement | null>(null);
   const autoSpeakRef = useRef(autoSpeak);
   autoSpeakRef.current = autoSpeak;
+  const voiceAutoStopRef = useRef<(blob: Blob) => void>(() => undefined);
   const sendRef = useRef<(text: string) => void>(() => undefined);
   const modeInfo = chatModeInfo(mode);
   const started = Boolean(currentId) || messages.length > 0;
@@ -169,6 +173,46 @@ export default function ChatPanel({
     if (transcript) sendRef.current(transcript);
   }, []);
   const speech = useSpeech(handleVoice, langCode);
+  const recorder = useRecorder((blob) => voiceAutoStopRef.current(blob));
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/transcribe")
+      .then((res) => res.json())
+      .then((data: { nemo?: boolean; gemini?: boolean }) => {
+        if (active) setAsrConfig({ nemo: Boolean(data.nemo), gemini: Boolean(data.gemini) });
+      })
+      .catch(() => {
+        if (active) setAsrConfig({ nemo: false, gemini: false });
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // NVIDIA NeMo тохируулсан бол серверийн ASR-г үргэлж ашиглана. Эсвэл хөтөч яриа танихгүй
+  // үед Gemini аудио транскрипт руу шилжинэ.
+  const serverVoice = Boolean(asrConfig?.nemo) || (Boolean(asrConfig?.gemini) && !speech.supported);
+
+  const submitVoiceBlob = useCallback(async (blob: Blob) => {
+    setVoiceBusy(true);
+    setError(null);
+    try {
+      const form = new FormData();
+      form.append("audio", blob, "recording.wav");
+      const response = await fetch("/api/transcribe", { method: "POST", body: form });
+      const data = (await response.json()) as { transcript?: string; error?: string };
+      if (!response.ok || !data.transcript) throw new Error(data.error ?? "Яриаг таньж чадсангүй. Дахин хэлээрэй.");
+      sendRef.current(data.transcript);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Алдаа гарлаа.");
+    } finally {
+      setVoiceBusy(false);
+    }
+  }, []);
+  voiceAutoStopRef.current = (blob) => {
+    void submitVoiceBlob(blob);
+  };
 
   const translate = async (id: string, text: string) => {
     setTranslating(id);
@@ -269,12 +313,23 @@ export default function ChatPanel({
   sendRef.current = (text: string) => void sendMessage(text);
 
   const toggleMic = () => {
+    if (pending || voiceBusy) return;
+    stopSpeaking();
+    if (serverVoice) {
+      if (recorder.recording) {
+        void recorder.stop().then((blob) => {
+          if (blob) void submitVoiceBlob(blob);
+          else setError("Бичлэг хоосон байна. Дахин хэлээрэй.");
+        });
+      } else {
+        void recorder.start();
+      }
+      return;
+    }
     if (speech.listening) {
       speech.stop();
       return;
     }
-    if (pending) return;
-    stopSpeaking();
     speech.start();
   };
 
@@ -342,6 +397,9 @@ export default function ChatPanel({
           <span className="chip bg-white/5 text-[var(--ink-muted)]">
             {lang.flag} {lang.name} · {level}
           </span>
+          {serverVoice && asrConfig?.nemo ? (
+            <span className="chip bg-white/5 text-[var(--ink-muted)]">🎤 NVIDIA NeMo</span>
+          ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -507,7 +565,7 @@ export default function ChatPanel({
         </div>
       )}
 
-      {speech.listening ? (
+      {speech.listening || recorder.recording || voiceBusy ? (
         <div className="flex items-center gap-3 rounded-2xl border border-rose-400/40 bg-rose-500/10 px-4 py-2.5">
           <span className="flex h-5 items-end gap-0.5" aria-hidden>
             {[0, 1, 2, 3, 4].map((i) => (
@@ -515,17 +573,24 @@ export default function ChatPanel({
             ))}
           </span>
           <p className="min-w-0 flex-1 truncate text-sm text-rose-100">
-            {speech.interim || "Сонсож байна… одоо яриарай"}
+            {recorder.recording
+              ? "🎙 Бичиж байна… хэлээд ⏹ дарна уу"
+              : voiceBusy
+                ? "Яриаг таньж байна…"
+                : speech.interim || "Сонсож байна… одоо яриарай"}
           </p>
-          <button type="button" onClick={toggleMic} className="text-xs font-semibold text-rose-200">
-            Зогсоох
-          </button>
+          {speech.listening || recorder.recording ? (
+            <button type="button" onClick={toggleMic} className="text-xs font-semibold text-rose-200">
+              Зогсоох
+            </button>
+          ) : null}
         </div>
       ) : null}
 
       {error ? <p className="text-sm text-rose-300">{error}</p> : null}
       {speech.error ? <p className="text-sm text-amber-300">{speech.error}</p> : null}
-      {!speech.supported ? (
+      {recorder.error ? <p className="text-sm text-amber-300">{recorder.error}</p> : null}
+      {!serverVoice && !speech.supported ? (
         <p className="text-xs text-[var(--ink-subtle)]">
           Энэ хөтөч микрофоныг танихгүй байна. Chrome эсвэл Edge дээр дуугаар ярина уу. Одоо бол бичиж ярилцаарай.
         </p>
@@ -536,13 +601,13 @@ export default function ChatPanel({
           <button
             type="button"
             onClick={toggleMic}
-            disabled={pending || !speech.supported}
-            aria-label={speech.listening ? "Бичлэгийг зогсоох" : "Микрофоноор ярих"}
+            disabled={pending || voiceBusy || (!serverVoice && !speech.supported)}
+            aria-label={speech.listening || recorder.recording ? "Бичлэгийг зогсоох" : "Микрофоноор ярих"}
             className={`btn shrink-0 !h-[52px] !w-[52px] !rounded-full !p-0 text-xl ${
-              speech.listening ? "btn-record pulse" : "btn-ghost"
+              speech.listening || recorder.recording ? "btn-record pulse" : "btn-ghost"
             }`}
           >
-            {speech.listening ? "⏹" : "🎙"}
+            {speech.listening || recorder.recording ? "⏹" : "🎙"}
           </button>
           <textarea
             value={input}

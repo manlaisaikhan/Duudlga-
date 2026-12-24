@@ -102,7 +102,7 @@ export default function PracticeStudio({
   const lang = speechLang(language);
   const [mode, setMode] = useState<"sentence" | "word">(sentences.length ? "sentence" : "word");
   const [index, setIndex] = useState(0);
-  const [engine, setEngine] = useState<"azure" | "gemini" | "browser" | null>(null);
+  const [engine, setEngine] = useState<"azure" | "gemini" | "nemo" | "browser" | null>(null);
   const [result, setResult] = useState<ScoreResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -150,8 +150,8 @@ export default function PracticeStudio({
     let active = true;
     fetch("/api/pronounce")
       .then((res) => res.json())
-      .then((data: { azure?: boolean; gemini?: boolean }) => {
-        if (active) setEngine(data.azure ? "azure" : data.gemini ? "gemini" : "browser");
+      .then((data: { azure?: boolean; gemini?: boolean; nemo?: boolean }) => {
+        if (active) setEngine(data.azure ? "azure" : data.nemo ? "nemo" : data.gemini ? "gemini" : "browser");
       })
       .catch(() => setEngine("browser"));
     return () => {
@@ -239,9 +239,11 @@ export default function PracticeStudio({
             ? "Шалгаж байна…"
             : engine === "azure"
               ? "Azure AI үнэлгээ"
-              : engine === "gemini"
-                ? "Gemini AI үнэлгээ"
-                : "Хөтчийн танилт"}
+              : engine === "nemo"
+                ? "NVIDIA NeMo танилт"
+                : engine === "gemini"
+                  ? "Gemini AI үнэлгээ"
+                  : "Хөтчийн танилт"}
         </span>
       </header>
 
@@ -311,6 +313,11 @@ export default function PracticeStudio({
           {engine === "browser" ? (
             <p className="mt-3 text-xs text-slate-500">
               AI үнэлгээ тохируулаагүй тул оноог хөтчийн яриа таних системээр гаргаж байна. Chrome эсвэл Edge ашиглана уу.
+            </p>
+          ) : null}
+          {engine === "nemo" ? (
+            <p className="mt-3 text-xs text-slate-500">
+              Бичлэгийг NVIDIA NeMo (Parakeet) сонсоод, оноог үг тус бүрийн харьцуулалтаар гаргана.
             </p>
           ) : null}
           {engine === "gemini" ? (

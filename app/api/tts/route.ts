@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { nemoConfigured, synthesizeWithNemo } from "@/lib/nemo";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -15,13 +16,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Нэвтрэх шаардлагатай." }, { status: 401 });
   }
 
-  if (!BASE_URL) {
-    return NextResponse.json(
-      { error: "ChatTTS тохируулаагүй байна. CHATTTS_API_URL оруулна уу." },
-      { status: 503 },
-    );
-  }
-
   let body: Body;
   try {
     body = (await request.json()) as Body;
@@ -34,6 +28,33 @@ export async function POST(request: Request) {
   if (text.length > 600) return NextResponse.json({ error: "Текст хэт урт байна." }, { status: 400 });
 
   const speed = Math.min(9, Math.max(1, Math.round(Number(body.speed) || 4)));
+
+  if (!BASE_URL) {
+    if (!nemoConfigured) {
+      return NextResponse.json(
+        { error: "ChatTTS болон NVIDIA NeMo TTS тохируулаагүй байна. CHATTTS_API_URL эсвэл NEMO_API_URL + NEMO_TTS_MODEL оруулна уу." },
+        { status: 503 },
+      );
+    }
+    // НеМо TTS нөөц: Google TTS / tiny-voca ажиллахгүй үед (зөвхөн англи хэл).
+    try {
+      const upstream = await synthesizeWithNemo(text, "en", 0);
+      const audio = await upstream.arrayBuffer();
+      if (!audio.byteLength) throw new Error("NVIDIA NeMo TTS хоосон аудио буцаалаа.");
+      return new NextResponse(audio, {
+        status: 200,
+        headers: {
+          "Content-Type": upstream.headers.get("content-type") ?? "audio/wav",
+          "Cache-Control": "private, max-age=3600",
+        },
+      });
+    } catch (error) {
+      return NextResponse.json(
+        { error: error instanceof Error ? error.message : "NVIDIA NeMo TTS алдаа." },
+        { status: 502 },
+      );
+    }
+  }
 
   let upstream: Response;
   try {

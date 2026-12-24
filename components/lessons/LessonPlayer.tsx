@@ -57,7 +57,7 @@ export default function LessonPlayer({ lesson, language }: { lesson: LessonDetai
   const [orderChecked, setOrderChecked] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [engine, setEngine] = useState<"azure" | "gemini" | "browser" | null>(null);
+  const [engine, setEngine] = useState<"azure" | "gemini" | "nemo" | "browser" | null>(null);
   const [pronResult, setPronResult] = useState<PronResult | null>(null);
   const [completing, setCompleting] = useState(false);
   const [completion, setCompletion] = useState<CompleteLessonState | null>(null);
@@ -72,8 +72,8 @@ export default function LessonPlayer({ lesson, language }: { lesson: LessonDetai
     let active = true;
     fetch("/api/pronounce")
       .then((res) => res.json())
-      .then((data: { azure?: boolean; gemini?: boolean }) => {
-        if (active) setEngine(data.azure ? "azure" : data.gemini ? "gemini" : "browser");
+      .then((data: { azure?: boolean; gemini?: boolean; nemo?: boolean }) => {
+        if (active) setEngine(data.azure ? "azure" : data.nemo ? "nemo" : data.gemini ? "gemini" : "browser");
       })
       .catch(() => {
         if (active) setEngine("browser");
@@ -565,6 +565,8 @@ export default function LessonPlayer({ lesson, language }: { lesson: LessonDetai
               <p className="text-xs text-[var(--ink-subtle)]">
                 Оноог хөтчийн яриа таних системээр гаргаж байна. Chrome эсвэл Edge ашиглана уу.
               </p>
+            ) : engine === "nemo" ? (
+              <p className="text-xs text-[var(--ink-subtle)]">Бичлэгийг NVIDIA NeMo (Parakeet) сонсоод, үг тус бүрээр үнэлнэ.</p>
             ) : engine === "gemini" ? (
               <p className="text-xs text-[var(--ink-subtle)]">Бичлэгийг Gemini сонсоод, үг тус бүрээр үнэлнэ.</p>
             ) : null}

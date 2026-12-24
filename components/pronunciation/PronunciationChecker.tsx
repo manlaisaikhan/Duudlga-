@@ -102,7 +102,7 @@ export default function PronunciationChecker({
   const lang = speechLang(language);
   const [mode, setMode] = useState<"word" | "sentence">(initialMode);
   const [text, setText] = useState(initialText);
-  const [engine, setEngine] = useState<"azure" | "gemini" | "browser" | null>(null);
+  const [engine, setEngine] = useState<"azure" | "gemini" | "nemo" | "browser" | null>(null);
   const [result, setResult] = useState<ScoreResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -115,8 +115,8 @@ export default function PronunciationChecker({
     let active = true;
     fetch("/api/pronounce")
       .then((res) => res.json())
-      .then((data: { azure?: boolean; gemini?: boolean }) => {
-        if (active) setEngine(data.azure ? "azure" : data.gemini ? "gemini" : "browser");
+      .then((data: { azure?: boolean; gemini?: boolean; nemo?: boolean }) => {
+        if (active) setEngine(data.azure ? "azure" : data.nemo ? "nemo" : data.gemini ? "gemini" : "browser");
       })
       .catch(() => {
         if (active) setEngine("browser");
@@ -291,9 +291,11 @@ export default function PronunciationChecker({
               ? "Шалгаж байна…"
               : engine === "azure"
                 ? "Azure AI үнэлгээ"
-                : engine === "gemini"
-                  ? "Gemini AI үнэлгээ"
-                  : "Хөтчийн танилт"}
+                : engine === "nemo"
+                  ? "NVIDIA NeMo танилт"
+                  : engine === "gemini"
+                    ? "Gemini AI үнэлгээ"
+                    : "Хөтчийн танилт"}
           </span>
         </div>
 
@@ -417,6 +419,10 @@ export default function PronunciationChecker({
         {engine === "browser" ? (
           <p className="text-xs text-[var(--ink-subtle)]">
             AI үнэлгээ тохируулаагүй тул оноог хөтчийн яриа таних системээр гаргаж байна. Chrome эсвэл Edge ашиглана уу.
+          </p>
+        ) : engine === "nemo" ? (
+          <p className="text-xs text-[var(--ink-subtle)]">
+            Бичлэгийг NVIDIA NeMo (Parakeet) сонсоод, оноог үг тус бүрийн харьцуулалтаар гаргана.
           </p>
         ) : engine === "gemini" ? (
           <p className="text-xs text-[var(--ink-subtle)]">

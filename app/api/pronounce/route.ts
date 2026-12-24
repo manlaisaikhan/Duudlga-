@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { assessWithAzure, azureConfigured } from "@/lib/azure";
 import { checkSpeech, geminiConfigured } from "@/lib/gemini";
+import { nemoConfigured, transcribeWithNemo } from "@/lib/nemo";
 import { savePracticeResult } from "@/lib/practice-save";
 import { analyze } from "@/lib/scoring";
 
@@ -13,7 +14,7 @@ export const maxDuration = 60;
 export async function GET() {
   const session = await auth();
   if (!session?.user?.id) return NextResponse.json({ error: "Нэвтрэх шаардлагатай." }, { status: 401 });
-  return NextResponse.json({ azure: azureConfigured, gemini: geminiConfigured });
+  return NextResponse.json({ azure: azureConfigured, gemini: geminiConfigured, nemo: nemoConfigured });
 }
 
 function label(score: number) {
@@ -74,11 +75,59 @@ export async function POST(request: Request) {
         return NextResponse.json({ result: { ...result, label: label(result.overall) }, saved });
       }
 
+      let nemoError: string | null = null;
+      if (nemoConfigured) {
+        try {
+          // NVIDIA NeMo ASR: бичлэгийг сонсоод, оноог өөрсдийн харьцуулалтаар гаргана.
+          const heard = await transcribeWithNemo(wav, language);
+          const analysis = analyze(text, heard.text, wavDurationMs);
+
+          const saved = await savePracticeResult({
+            userId,
+            kind,
+            elementId,
+            text,
+            transcript: analysis.heard,
+            overall: analysis.overall,
+            accuracy: analysis.accuracy,
+            fluency: analysis.fluency,
+            completeness: analysis.completeness,
+            pronunciation: analysis.pronunciation,
+            words: analysis.words,
+            phonemes: [],
+            feedback: analysis.feedback,
+            provider: "nemo",
+            durationMs: wavDurationMs,
+          });
+
+          return NextResponse.json({
+            result: {
+              provider: "nemo",
+              transcript: analysis.heard,
+              overall: analysis.overall,
+              accuracy: analysis.accuracy,
+              fluency: analysis.fluency,
+              completeness: analysis.completeness,
+              pronunciation: analysis.pronunciation,
+              words: analysis.words,
+              phonemes: [],
+              feedback: analysis.feedback,
+              label: analysis.label,
+            },
+            saved,
+          });
+        } catch (error) {
+          nemoError = error instanceof Error ? error.message : "NeMo алдаа";
+        }
+      }
+
       if (!geminiConfigured) {
         return NextResponse.json(
           {
             error:
-              "Аудио үнэлгээ тохируулагдаагүй байна. GEMINI_API_KEY (эсвэл AZURE_SPEECH_KEY + AZURE_SPEECH_REGION) оруулна уу.",
+              nemoError && nemoError !== "NEMO_LANGUAGE_UNAVAILABLE" && nemoError !== "NEMO_EMPTY"
+                ? nemoError
+                : "Аудио үнэлгээ тохируулагдаагүй байна. GEMINI_API_KEY (эсвэл AZURE_SPEECH_KEY + AZURE_SPEECH_REGION, NEMO_API_URL) оруулна уу.",
           },
           { status: 503 },
         );
