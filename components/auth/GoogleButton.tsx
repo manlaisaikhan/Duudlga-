@@ -1,20 +1,42 @@
 "use client";
 
 import { useState } from "react";
+import { useSignIn } from "@clerk/nextjs";
 
-export default function GoogleButton({ configured }: { configured: boolean }) {
+/**
+ * Clerk-ийн Google OAuth-ийг шууд эхлүүлэх товч.
+ * Clerk dashboard дээр Google нийгмийн холболт идэвхтэй байх шаардлагатай.
+ */
+export default function GoogleButton({ configured = true }: { configured?: boolean }) {
+  const { signIn } = useSignIn();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function handleClick() {
-    if (loading) return;
+    if (loading || !configured) return;
+    if (!signIn) {
+      setError("Clerk ачаалж байна. Жаахан хүлээгээд дахин оролдоно уу.");
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
-      const { signIn } = await import("next-auth/react");
-      await signIn("google", { callbackUrl: "/dashboard" });
+      const result = await signIn.sso({
+        strategy: "oauth_google",
+        redirectUrl: "/dashboard",
+        redirectCallbackUrl: "/sso-callback",
+      });
+      if (result?.error) {
+        setError(
+          result.error.message ||
+            "Google нэвтрэлт эхлүүлж чадсангүй. Clerk тохиргоонд Google холболт идэвхтэй эсэхийг шалгана уу.",
+        );
+        setLoading(false);
+      }
     } catch {
-      setError("Нэвтрэлт эхлүүлж чадсангүй. Дахин оролдоно уу.");
+      setError(
+        "Google нэвтрэлт эхлүүлж чадсангүй. Clerk тохиргоонд Google холболт идэвхтэй эсэхийг шалгана уу.",
+      );
       setLoading(false);
     }
   }
@@ -54,7 +76,9 @@ export default function GoogleButton({ configured }: { configured: boolean }) {
       </button>
 
       {!configured ? (
-        <p className="mt-2 text-center text-xs text-slate-500">Одоогоор нэвтрэлт хаалттай байна.</p>
+        <p className="mt-2 text-center text-xs text-slate-500">
+          Clerk тохируулаагүй байна. Орчны хувьсагчийг шалгана уу.
+        </p>
       ) : null}
 
       {error ? (
