@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { signOut } from "@/lib/auth";
+import { SignOutButton } from "@clerk/nextjs";
 import { levelInfo, type CefrLevel } from "@/lib/levels";
 import SidebarNav from "./SidebarNav";
 
@@ -42,16 +42,11 @@ export default function Sidebar({ user }: Props) {
           </div>
         </div>
 
-        <form
-          action={async () => {
-            "use server";
-            await signOut({ redirectTo: "/" });
-          }}
-        >
-          <button type="submit" className="btn btn-ghost w-full !py-2 text-sm">
+        <SignOutButton signOutOptions={{ redirectUrl: "/" }}>
+          <button type="button" className="btn btn-ghost w-full !py-2 text-sm">
             Гарах
           </button>
-        </form>
+        </SignOutButton>
       </div>
     </aside>
   );
