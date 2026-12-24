@@ -87,7 +87,7 @@ export default function GoogleButton({ configured = true }: { configured?: boole
         </p>
       ) : null}
 
-      <p className="mt-3 flex items-center justify-center gap-1.5 text-[11px] text-slate-500">
+      <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-slate-400">
         <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
           <rect x="4" y="10" width="16" height="10" rx="2" />
           <path d="M8 10V7a4 4 0 0 1 8 0v3" />

@@ -1,5 +1,16 @@
 @import "tailwindcss";
 
+@theme {
+  --color-ink: #eef5ff;
+  --color-ink-muted: #a6bad9;
+  --color-ink-subtle: #8397b8;
+  --color-night: #060d1a;
+  --color-panel: #0d1b30;
+  --color-line: #1d3355;
+  --color-accent: #6ec1ff;
+  --color-accent-2: #7c8cff;
+}
+
 :root {
   --bg: #060d1a;
   --card: #0d1b30;
@@ -20,8 +31,13 @@ body {
     radial-gradient(900px 500px at 90% 0%, rgba(0, 220, 200, 0.16), transparent 55%),
     var(--bg);
   color: #e8f1ff;
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  font-family: var(--font-manrope), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 a {
@@ -132,4 +148,160 @@ a {
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.1;
+}
+
+/* ---------- Home / login ---------- */
+
+.home-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(148, 190, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 190, 255, 0.055) 1px, transparent 1px);
+  background-size: 64px 64px;
+  -webkit-mask-image: radial-gradient(ellipse 85% 65% at 50% 0%, #000 15%, transparent 78%);
+  mask-image: radial-gradient(ellipse 85% 65% at 50% 0%, #000 15%, transparent 78%);
+}
+
+.home-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(90px);
+  will-change: transform;
+}
+
+.home-orb-a {
+  left: -10rem;
+  top: -12rem;
+  width: 34rem;
+  height: 34rem;
+  background: radial-gradient(circle at 30% 30%, rgba(61, 125, 255, 0.5), transparent 65%);
+  animation: homeDrift 22s ease-in-out infinite alternate;
+}
+
+.home-orb-b {
+  right: -9rem;
+  top: 4rem;
+  width: 30rem;
+  height: 30rem;
+  background: radial-gradient(circle, rgba(0, 220, 200, 0.26), transparent 65%);
+  animation: homeDrift 26s ease-in-out -6s infinite alternate-reverse;
+}
+
+.home-orb-c {
+  left: 32%;
+  bottom: -15rem;
+  width: 26rem;
+  height: 26rem;
+  background: radial-gradient(circle, rgba(124, 140, 255, 0.32), transparent 65%);
+  animation: homeDrift 30s ease-in-out -12s infinite alternate;
+}
+
+@keyframes homeDrift {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(2.5rem, 2rem, 0) scale(1.08);
+  }
+}
+
+.home-rise {
+  animation: homeRise 0.7s cubic-bezier(0.22, 0.8, 0.28, 1) both;
+}
+
+@keyframes homeRise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.home-card {
+  animation: homeRise 0.8s 0.1s cubic-bezier(0.22, 0.8, 0.28, 1) both;
+}
+
+.home-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: linear-gradient(
+    145deg,
+    rgba(155, 212, 255, 0.55),
+    transparent 32%,
+    transparent 68%,
+    rgba(124, 140, 255, 0.35)
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+.home-gradient-text {
+  background: linear-gradient(100deg, #9bd4ff 0%, #6ec1ff 42%, #7c8cff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.home-wave {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 44px;
+  max-width: 26rem;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+}
+
+.home-wave i {
+  flex: 1 1 0;
+  min-width: 3px;
+  height: var(--h, 40%);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(110, 193, 255, 0.95), rgba(124, 140, 255, 0.35));
+  animation: homeWave 1.8s ease-in-out var(--d, 0s) infinite alternate;
+}
+
+@keyframes homeWave {
+  from {
+    transform: scaleY(0.35);
+    opacity: 0.4;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 0.95;
+  }
+}
+
+.home-feature {
+  transition:
+    transform 0.18s ease,
+    border-color 0.18s ease,
+    background 0.18s ease;
+}
+
+.home-feature:hover {
+  transform: translateY(-2px);
+  border-color: rgba(110, 193, 255, 0.38);
+  background: rgba(20, 40, 68, 0.72);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
 }
