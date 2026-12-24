@@ -1,0 +1,135 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #060d1a;
+  --card: #0d1b30;
+  --line: #1d3355;
+  --accent: #6ec1ff;
+  --accent-2: #7c8cff;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(1100px 600px at 15% -10%, rgba(60, 120, 255, 0.28), transparent 60%),
+    radial-gradient(900px 500px at 90% 0%, rgba(0, 220, 200, 0.16), transparent 55%),
+    var(--bg);
+  color: #e8f1ff;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.card {
+  background: linear-gradient(180deg, rgba(17, 32, 56, 0.95), rgba(9, 20, 36, 0.95));
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+}
+
+.soft {
+  background: rgba(16, 32, 56, 0.6);
+  border: 1px solid rgba(35, 62, 100, 0.9);
+  border-radius: 16px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 13px 22px;
+  border-radius: 14px;
+  font-weight: 600;
+  font-size: 15px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.15s ease, background 0.15s ease;
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, #3d7dff, #6ec1ff);
+  color: #04101f;
+}
+
+.btn-primary:hover {
+  filter: brightness(1.08);
+}
+
+.btn-ghost {
+  background: rgba(20, 38, 64, 0.9);
+  border-color: var(--line);
+  color: #dcebff;
+}
+
+.btn-ghost:hover {
+  background: rgba(30, 54, 88, 0.95);
+}
+
+.btn-record {
+  background: linear-gradient(135deg, #ff5d7a, #ff9b5a);
+  color: #20060c;
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pulse {
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 93, 122, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 14px rgba(255, 93, 122, 0);
+  }
+}
+
+.float-in {
+  animation: floatIn 0.35s ease both;
+}
+
+@keyframes floatIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.word {
+  font-size: clamp(34px, 6vw, 56px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
