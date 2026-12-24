@@ -5,8 +5,9 @@ import { usePathname } from "next/navigation";
 
 const ITEMS = [
   { href: "/dashboard", label: "Хяналт", icon: "▦" },
+  { href: "/practice", label: "Дасгал", icon: "🎙" },
   { href: "/vocabulary", label: "Үгийн сан", icon: "📚" },
-  { href: "/", label: "Дасгал", icon: "🎙" },
+  { href: "/conversation", label: "AI ярилцлага", icon: "💬" },
   { href: "/onboarding?edit=1", label: "Түвшин солих", icon: "⚙" },
 ];
 
@@ -17,7 +18,7 @@ export default function SidebarNav() {
     <nav className="flex flex-row gap-1 overflow-x-auto md:flex-col">
       {ITEMS.map((item) => {
         const base = item.href.split("?")[0];
-        const active = base === "/" ? pathname === "/" : pathname.startsWith(base);
+        const active = pathname.startsWith(base);
         return (
           <Link
             key={item.href}

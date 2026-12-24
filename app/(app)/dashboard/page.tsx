@@ -51,7 +51,7 @@ export default async function DashboardPage() {
           {data.totalPractices === 0 ? (
             <div className="mt-6 rounded-xl border border-dashed border-white/10 p-8 text-center">
               <p className="text-sm text-slate-400">Одоогоор оролдлого байхгүй байна.</p>
-              <Link href="/" className="btn btn-primary mt-4 !px-4 !py-2 text-sm">
+              <Link href="/practice" className="btn btn-primary mt-4 !px-4 !py-2 text-sm">
                 Эхний дасгалаа хийх
               </Link>
             </div>

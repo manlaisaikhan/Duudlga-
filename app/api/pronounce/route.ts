@@ -1,0 +1,134 @@
+import { NextResponse } from "next/server";
+import { auth } from "@/lib/auth";
+import { assessWithAzure, azureConfigured } from "@/lib/azure";
+import { savePracticeResult } from "@/lib/practice-save";
+import { analyze } from "@/lib/scoring";
+
+export const runtime = "nodejs";
+export const maxDuration = 60;
+
+/** Azure тохируулагдсан эсэхийг клиентод хэлнэ. */
+export async function GET() {
+  const session = await auth();
+  if (!session?.user?.id) return NextResponse.json({ error: "Нэвтрэх шаардлагатай." }, { status: 401 });
+  return NextResponse.json({ azure: azureConfigured });
+}
+
+function label(score: number) {
+  if (score >= 90) return "Маш сайн";
+  if (score >= 75) return "Сайн";
+  if (score >= 60) return "Дунд";
+  return "Дахин оролдоно уу";
+}
+
+export async function POST(request: Request) {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) return NextResponse.json({ error: "Нэвтрэх шаардлагатай." }, { status: 401 });
+
+  const contentType = request.headers.get("content-type") ?? "";
+
+  try {
+    if (contentType.includes("multipart/form-data")) {
+      if (!azureConfigured) {
+        return NextResponse.json(
+          { error: "Azure Speech тохируулаагүй байна. .env.local файлд AZURE_SPEECH_KEY болон AZURE_SPEECH_REGION оруулна уу." },
+          { status: 503 },
+        );
+      }
+
+      const form = await request.formData();
+      const audio = form.get("audio");
+      const text = String(form.get("text") ?? "").trim();
+      const kind = form.get("kind") === "word" ? "word" : "sentence";
+      const elementId = String(form.get("id") ?? "") || null;
+
+      if (!(audio instanceof File)) return NextResponse.json({ error: "Аудио файл ирээгүй." }, { status: 400 });
+      if (!text) return NextResponse.json({ error: "Зорисон текст хоосон." }, { status: 400 });
+      if (audio.size < 2000) return NextResponse.json({ error: "Бичлэг хэт богино байна. Дахин хэлээрэй." }, { status: 400 });
+      if (audio.size > 8 * 1024 * 1024) return NextResponse.json({ error: "Бичлэг хэт том байна (8MB хязгаар)." }, { status: 400 });
+
+      const wav = new Uint8Array(await audio.arrayBuffer());
+      const result = await assessWithAzure(wav, text);
+
+      const saved = await savePracticeResult({
+        userId,
+        kind,
+        elementId,
+        text,
+        transcript: result.transcript,
+        overall: result.overall,
+        accuracy: result.accuracy,
+        fluency: result.fluency,
+        completeness: result.completeness,
+        pronunciation: result.pronunciation,
+        words: result.words,
+        phonemes: result.phonemes,
+        feedback: result.feedback,
+        provider: result.provider,
+      });
+
+      return NextResponse.json({ result: { ...result, label: label(result.overall) }, saved });
+    }
+
+    // Azure байхгүй үед хөтчийн танилтын үр дүнгээр бодит оноо гаргана.
+    const body = (await request.json()) as {
+      text?: string;
+      transcript?: string;
+      kind?: string;
+      id?: string | null;
+      durationMs?: number;
+    };
+
+    const text = (body.text ?? "").trim();
+    const transcript = (body.transcript ?? "").trim();
+    if (!text) return NextResponse.json({ error: "Зорисон текст хоосон." }, { status: 400 });
+    if (!transcript) {
+      return NextResponse.json(
+        { error: "Юу ч сонсогдсонгүй. Микрофоны зөвшөөрлийг шалгаад дахин хэлээрэй." },
+        { status: 400 },
+      );
+    }
+
+    const analysis = analyze(text, transcript, Number(body.durationMs ?? 0));
+    const kind = body.kind === "word" ? "word" : "sentence";
+
+    const saved = await savePracticeResult({
+      userId,
+      kind,
+      elementId: body.id ?? null,
+      text,
+      transcript: analysis.heard,
+      overall: analysis.overall,
+      accuracy: analysis.accuracy,
+      fluency: analysis.fluency,
+      completeness: analysis.completeness,
+      pronunciation: analysis.pronunciation,
+      words: analysis.words,
+      phonemes: [],
+      feedback: analysis.feedback,
+      provider: "webspeech",
+    });
+
+    return NextResponse.json({
+      result: {
+        provider: "webspeech",
+        transcript: analysis.heard,
+        overall: analysis.overall,
+        accuracy: analysis.accuracy,
+        fluency: analysis.fluency,
+        completeness: analysis.completeness,
+        pronunciation: analysis.pronunciation,
+        words: analysis.words,
+        phonemes: [],
+        feedback: analysis.feedback,
+        label: analysis.label,
+      },
+      saved,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Үл мэдэгдэх алдаа";
+    const status = message === "AZURE_NOT_CONFIGURED" ? 503 : 502;
+    return NextResponse.json({ error: message }, { status });
+  }
+}
