@@ -48,6 +48,24 @@ enum MessageRole {
   ASSISTANT
 }
 
+enum ConversationMode {
+  DAILY
+  FREE_TALK
+  JOB_INTERVIEW
+  TRAVEL
+  BUSINESS
+  IELTS
+}
+
+enum LessonType {
+  VOCABULARY
+  PRONUNCIATION
+  LISTENING
+  SPEAKING
+  GRAMMAR
+  DAILY_CONVERSATION
+}
+
 model User {
   id            String    @id @default(cuid())
   name          String?
@@ -69,6 +87,8 @@ model User {
   conversations  Conversation[]
   dailyGoals     DailyGoal[]
   favorites      FavoriteWord[]
+  personalWords  PersonalWord[]
+  lessonProgress LessonProgress[]
 }
 
 model Account {
@@ -166,6 +186,7 @@ model PracticeHistory {
   type         PracticeType
   targetText   String
   score        Int
+  durationMs   Int?
   createdAt    DateTime     @default(now())
 
   user       User                @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -226,14 +247,15 @@ model UserProgress {
 }
 
 model Conversation {
-  id        String    @id @default(cuid())
+  id        String           @id @default(cuid())
   userId    String
   title     String
   level     CefrLevel
+  mode      ConversationMode @default(DAILY)
   topic     String?
   report    String?
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
 
   user     User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
   messages ConversationMessage[]
@@ -282,5 +304,62 @@ model FavoriteWord {
   vocabulary Vocabulary @relation(fields: [vocabularyId], references: [id], onDelete: Cascade)
 
   @@unique([userId, vocabularyId])
+  @@index([userId])
+}
+
+model PersonalWord {
+  id              String   @id @default(cuid())
+  userId          String
+  word            String
+  translation     String
+  definition      String?
+  example         String?
+  exampleTranslation String?
+  ipa             String?
+  source          String   @default("manual")
+  learned         Boolean  @default(false)
+  favorite        Boolean  @default(false)
+  needsReview     Boolean  @default(false)
+  bestScore       Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, word])
+  @@index([userId, createdAt])
+}
+
+model Lesson {
+  id          String     @id @default(cuid())
+  slug        String     @unique
+  title       String
+  description String
+  level       CefrLevel
+  type        LessonType
+  language    Language   @default(ENGLISH)
+  order       Int
+  xp          Int        @default(20)
+  exercises   Json
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  progress LessonProgress[]
+
+  @@index([language, level, order])
+}
+
+model LessonProgress {
+  id          String   @id @default(cuid())
+  userId      String
+  lessonId    String
+  score       Int
+  xpEarned    Int
+  completedAt DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
   @@index([userId])
 }

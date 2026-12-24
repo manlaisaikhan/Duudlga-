@@ -17,6 +17,7 @@ export type SaveInput = {
   phonemes: unknown;
   feedback: string[];
   provider: string;
+  durationMs?: number | null;
 };
 
 const XP_PER_PRACTICE = 5;
@@ -38,6 +39,10 @@ export async function savePracticeResult(input: SaveInput) {
       type: input.kind === "word" ? "WORD" : "SENTENCE",
       targetText: input.text,
       score,
+      durationMs:
+        typeof input.durationMs === "number" && input.durationMs > 0
+          ? Math.min(600000, Math.round(input.durationMs))
+          : null,
     },
   });
 

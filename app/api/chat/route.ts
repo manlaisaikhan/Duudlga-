@@ -6,7 +6,9 @@ import { chatReply, geminiConfigured, type ChatTurn } from "@/lib/gemini";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-type Body = { conversationId?: string | null; message?: string; topic?: string; level?: string };
+type Body = { conversationId?: string | null; message?: string; topic?: string; level?: string; mode?: string };
+
+const MODES = ["DAILY", "FREE_TALK", "JOB_INTERVIEW", "TRAVEL", "BUSINESS", "IELTS"] as const;
 
 export async function POST(request: Request) {
   const session = await auth();
@@ -43,12 +45,15 @@ export async function POST(request: Request) {
     if (!existing) conversationId = null;
   }
 
+  const mode = MODES.find((item) => item === body.mode) ?? "DAILY";
+
   if (!conversationId) {
     const created = await prisma.conversation.create({
       data: {
         userId,
         title: message.slice(0, 60),
         level: level as never,
+        mode,
         topic: (body.topic ?? "Чөлөөт яриа").slice(0, 60),
       },
     });
@@ -57,7 +62,7 @@ export async function POST(request: Request) {
 
   const conversation = await prisma.conversation.findUnique({
     where: { id: conversationId },
-    select: { id: true, topic: true, level: true },
+    select: { id: true, topic: true, level: true, mode: true },
   });
   if (!conversation) return NextResponse.json({ error: "Ярилцлага олдсонгүй." }, { status: 404 });
 
@@ -84,6 +89,7 @@ export async function POST(request: Request) {
       history,
       message,
       language,
+      mode: conversation.mode,
     });
 
     const [assistantMessage] = await Promise.all([
@@ -107,6 +113,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       conversationId,
+      mode: conversation.mode,
       user: {
         id: userMessage.id,
         role: "user",
@@ -119,6 +126,7 @@ export async function POST(request: Request) {
         role: "assistant",
         content: ai.reply,
         suggestion: ai.suggestion,
+        newWords: ai.newWords,
       },
     });
   } catch (error) {

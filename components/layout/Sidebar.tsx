@@ -3,6 +3,7 @@ import { SignOutButton } from "@clerk/nextjs";
 import { levelInfo, type CefrLevel } from "@/lib/levels";
 import { languageInfo, type Language } from "@/lib/languages";
 import SidebarNav from "./SidebarNav";
+import ThemeToggle from "./ThemeToggle";
 
 type Props = {
   user: { name?: string | null; email?: string | null; image?: string | null; level: CefrLevel | null; language?: Language; xp: number };
@@ -13,13 +14,16 @@ export default function Sidebar({ user }: Props) {
   const lang = languageInfo(user.language);
 
   return (
-    <aside className="flex w-full shrink-0 flex-col gap-6 border-b border-white/10 bg-[#080f1d]/80 p-5 md:min-h-screen md:w-64 md:border-b-0 md:border-r">
-      <Link href="/dashboard" className="flex items-center gap-2">
-        <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-[#7c8cff] to-[#6ec1ff] text-lg font-black text-[#04101f]">
-          D
-        </span>
-        <span className="text-lg font-bold tracking-tight">Duudlga</span>
-      </Link>
+    <aside className="app-sidebar flex w-full shrink-0 flex-col gap-5 border-b p-5 md:sticky md:top-0 md:h-screen md:w-64 md:border-b-0 md:border-r">
+      <div className="flex items-center justify-between gap-2">
+        <Link href="/dashboard" className="flex items-center gap-2">
+          <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-[#7c8cff] to-[#6ec1ff] text-lg font-black text-[#04101f]">
+            D
+          </span>
+          <span className="text-lg font-bold tracking-tight">Duudlga</span>
+        </Link>
+        <ThemeToggle />
+      </div>
 
       <SidebarNav />
 
@@ -35,14 +39,14 @@ export default function Sidebar({ user }: Props) {
             )}
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold">{user.name ?? "Хэрэглэгч"}</p>
-              <p className="truncate text-xs text-slate-400">{user.email ?? ""}</p>
+              <p className="truncate text-xs text-[var(--ink-subtle)]">{user.email ?? ""}</p>
             </div>
           </div>
-          <div className="mt-3 flex items-center justify-between text-xs">
-            <span className="chip bg-white/5 text-slate-300">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="chip bg-white/5 text-[var(--ink-muted)]">
               {lang.flag} {lang.name} · {info ? info.name : "—"}
             </span>
-            <span className="font-semibold text-emerald-300">{user.xp} XP</span>
+            <span className="font-semibold text-emerald-400">{user.xp} XP</span>
           </div>
         </div>
 

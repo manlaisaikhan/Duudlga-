@@ -10,15 +10,20 @@ const manrope = Manrope({
 });
 
 export const metadata: Metadata = {
-  title: "Duudlga — Англи дуудлагын дасгал",
+  title: "Duudlga — AI English Speaking Partner",
   description:
-    "Англи хэлний түвшнээ сонгоод, үгсийг микрофоноор уншиж дуудлагаа шалгаарай. Оноо, алдаа, зөвлөмж харна.",
+    "AI багштай дуугаар ярилцаж, дуудлагаа шалгуулж, түвшиндээ тохирсон хичээл үзэж, үгсийн сангаа баяжуулаарай.",
 };
+
+const themeScript = `(function(){try{var t=localStorage.getItem("duudlga.theme");if(t==="light"){document.documentElement.dataset.theme="light"}}catch(e){}})();`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <ClerkProvider>
-      <html lang="mn" className={manrope.variable}>
+      <html lang="mn" className={manrope.variable} suppressHydrationWarning>
+        <head>
+          <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        </head>
         <body>{children}</body>
       </html>
     </ClerkProvider>

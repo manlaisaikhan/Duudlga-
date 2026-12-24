@@ -47,6 +47,8 @@ export async function POST(request: Request) {
       if (audio.size > 8 * 1024 * 1024) return NextResponse.json({ error: "Бичлэг хэт том байна (8MB хязгаар)." }, { status: 400 });
 
       const wav = new Uint8Array(await audio.arrayBuffer());
+      // 16 kHz mono 16-bit WAV: 32000 bytes per second.
+      const wavDurationMs = Math.max(0, Math.round(((wav.byteLength - 44) / 32000) * 1000));
 
       if (azureConfigured && language === "ENGLISH") {
         const result = await assessWithAzure(wav, text);
@@ -66,6 +68,7 @@ export async function POST(request: Request) {
           phonemes: result.phonemes,
           feedback: result.feedback,
           provider: result.provider,
+          durationMs: wavDurationMs,
         });
 
         return NextResponse.json({ result: { ...result, label: label(result.overall) }, saved });
@@ -108,6 +111,7 @@ export async function POST(request: Request) {
         phonemes: [],
         feedback,
         provider: "gemini-audio",
+        durationMs: wavDurationMs,
       });
 
       return NextResponse.json({
@@ -165,6 +169,7 @@ export async function POST(request: Request) {
       phonemes: [],
       feedback: analysis.feedback,
       provider: "webspeech",
+      durationMs: Number(body.durationMs ?? 0) || null,
     });
 
     return NextResponse.json({

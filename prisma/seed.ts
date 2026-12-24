@@ -3,6 +3,7 @@ import { config } from "dotenv";
 import { PrismaClient } from "../generated/prisma/client";
 import { SEED_WORDS, SEED_SENTENCES } from "../lib/vocab-data";
 import { KO_SEED_WORDS, KO_SEED_SENTENCES } from "../lib/ko-data";
+import { buildLessonSeeds } from "../lib/lesson-data";
 
 config({ path: [".env.local", ".env"] });
 
@@ -113,7 +114,36 @@ async function main() {
     sentences++;
   }
 
-  console.log(`Seed дууслаа: ${words} үг, ${sentences} өгүүлбэр (англи + солонгос).`);
+  let lessons = 0;
+  for (const item of buildLessonSeeds()) {
+    await prisma.lesson.upsert({
+      where: { slug: item.slug },
+      update: {
+        title: item.title,
+        description: item.description,
+        level: item.level,
+        type: item.type,
+        language: "ENGLISH",
+        order: item.order,
+        xp: item.xp,
+        exercises: item.exercises as never,
+      },
+      create: {
+        slug: item.slug,
+        title: item.title,
+        description: item.description,
+        level: item.level,
+        type: item.type,
+        language: "ENGLISH",
+        order: item.order,
+        xp: item.xp,
+        exercises: item.exercises as never,
+      },
+    });
+    lessons++;
+  }
+
+  console.log(`Seed дууслаа: ${words} үг, ${sentences} өгүүлбэр, ${lessons} хичээл.`);
 }
 
 main()
