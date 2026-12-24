@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import type { SeedCategory, SeedLevel } from "@/lib/vocab-data";
+import type { Language } from "@/lib/languages";
 
 export type VocabularyItem = {
   id: string;
@@ -19,9 +20,9 @@ export type VocabularyItem = {
   bestScore: number;
 };
 
-export async function getVocabularyForUser(userId: string): Promise<VocabularyItem[]> {
+export async function getVocabularyForUser(userId: string, language: Language = "ENGLISH"): Promise<VocabularyItem[]> {
   const [words, favorites, progress] = await Promise.all([
-    prisma.vocabulary.findMany({ orderBy: [{ level: "asc" }, { word: "asc" }] }),
+    prisma.vocabulary.findMany({ where: { language }, orderBy: [{ level: "asc" }, { word: "asc" }] }),
     prisma.favoriteWord.findMany({ where: { userId }, select: { vocabularyId: true } }),
     prisma.userProgress.findMany({
       where: { userId, vocabularyId: { not: null } },

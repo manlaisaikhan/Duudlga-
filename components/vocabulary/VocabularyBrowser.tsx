@@ -7,9 +7,9 @@ import { CEFR_LEVELS } from "@/lib/levels";
 import { toggleFavorite, toggleLearned } from "@/app/(app)/vocabulary/actions";
 
 const CATEGORY_LABELS: Record<string, string> = {
-  DAILY: "Daily English",
-  ACADEMIC: "Academic English",
-  BUSINESS: "Business English",
+  DAILY: "Daily",
+  ACADEMIC: "Academic",
+  BUSINESS: "Business",
   IELTS: "IELTS",
   TRAVEL: "Travel",
   TECHNOLOGY: "Technology",
@@ -46,7 +46,7 @@ function WordCard({ item }: { item: VocabularyItem }) {
       <div className="flex items-start justify-between gap-3">
         <div>
           <h3 className="text-2xl font-bold">{item.word}</h3>
-          <p className="mt-1 font-mono text-sm text-[#6ec1ff]">{item.ipa}</p>
+          {item.ipa ? <p className="mt-1 font-mono text-sm text-[#6ec1ff]">/{item.ipa}/</p> : null}
         </div>
         <div className="flex flex-col items-end gap-2">
           <span className="chip bg-white/5 text-slate-300">{item.level}</span>
@@ -135,7 +135,7 @@ export default function VocabularyBrowser({ items }: { items: VocabularyItem[] }
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Үг солих: англи эсвэл монгол"
+          placeholder="Үг хайх: үг эсвэл монгол"
           className="min-w-[220px] flex-1 rounded-xl border border-white/10 bg-[#081426] px-4 py-2.5 text-sm outline-none focus:border-[#6ec1ff]/60"
         />
         <select
@@ -193,7 +193,7 @@ export default function VocabularyBrowser({ items }: { items: VocabularyItem[] }
             </button>
           </div>
           <p className="mt-1 text-2xl font-bold">{random.word}</p>
-          <p className="font-mono text-sm text-[#6ec1ff]">{random.ipa}</p>
+          {random.ipa ? <p className="font-mono text-sm text-[#6ec1ff]">/{random.ipa}/</p> : null}
           <p className="text-sm text-[#c9d9ff]">{random.mnPronunciation}</p>
           <p className="text-sm text-slate-300">{random.translation}</p>
           <button className="btn btn-ghost mt-2 !px-3 !py-2 text-sm" onClick={() => speak(random.word)}>

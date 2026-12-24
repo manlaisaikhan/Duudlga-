@@ -7,14 +7,14 @@ export const dynamic = "force-dynamic";
 
 export default async function VocabularyPage() {
   const user = await requireOnboardedUser();
-  const items = await getVocabularyForUser(user.id);
+  const items = await getVocabularyForUser(user.id, user.language);
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">
       <header>
         <h1 className="text-3xl font-black">Үгийн сан</h1>
         <p className="mt-1 text-sm text-slate-400">
-          A1–C2 түвшний үгс, IPA, Монгол дуудлага, орчуулга, жишээ өгүүлбэр. Оноо, дуртай, сурсан төлөвийг таны
+          Сонгосон хэл, түвшний үгс, дуудлага/романжуулалт, орчуулга, жишээ өгүүлбэр. Оноо, дуртай, сурсан төлөвийг таны
           бүртгэлд хадгална.
         </p>
       </header>

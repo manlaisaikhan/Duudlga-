@@ -21,19 +21,29 @@ export type ChatReply = {
   suggestion: string;
 };
 
-const SYSTEM = `You are "Duudlga", a friendly English speaking partner for Mongolian learners.
+function chatSystem(language: string): string {
+  const target = language === "KOREAN" ? "Korean" : "English";
+  return `You are "Duudlga", a friendly ${target} speaking partner for Mongolian learners.
 Rules:
-- Reply in English. Keep each reply 2-4 short sentences and end with one question.
+- Reply in ${target}. Keep each reply 2-4 short sentences and end with one question.
 - Match the learner's CEFR level: use simple words for A1/A2, richer words for B2 and up.
-- If the learner writes Mongolian, still reply in English and give the Mongolian explanation field in Mongolian.
-- Correct only real mistakes. If the sentence is correct, set correction to "Алдаа байхгүй".
+- If the learner writes Mongolian, still reply in ${target} and give the Mongolian explanation field in Mongolian.
+- Correct only real mistakes (for Korean include spacing and particle mistakes). If the sentence is correct, set correction to "Алдаа байхгүй".
 - explanationMn must be in Mongolian and explain why the correction matters in one short sentence.
-- suggestion is one useful English phrase the learner can use next, with a short Mongolian hint in parentheses.
+- suggestion is one useful ${target} phrase the learner can use next, with a short Mongolian hint in parentheses.
 
 Return only JSON with keys: reply, correction, explanationMn, suggestion.`;
+}
 
-export async function chatReply(params: { level: string; topic: string; history: ChatTurn[]; message: string }): Promise<ChatReply> {
+export async function chatReply(params: {
+  level: string;
+  topic: string;
+  history: ChatTurn[];
+  message: string;
+  language?: string;
+}): Promise<ChatReply> {
   const ai = client();
+  const system = chatSystem(params.language ?? "ENGLISH");
   const history = params.history
     .slice(-12)
     .map((turn) => `${turn.role === "user" ? "Learner" : "Partner"}: ${turn.content}`)
@@ -52,7 +62,7 @@ Return the JSON now.`;
     model: MODEL,
     contents: [{ role: "user", parts: [{ text: prompt }] }],
     config: {
-      systemInstruction: SYSTEM,
+      systemInstruction: system,
       responseMimeType: "application/json",
       temperature: 0.8,
     },
@@ -75,18 +85,26 @@ export type SpeechCheck = {
   feedback: string[];
 };
 
-const SPEECH_SYSTEM = `You check the English pronunciation of Mongolian learners.
+function speechSystem(language: string): string {
+  const name = language === "KOREAN" ? "Korean" : "English";
+  const spelling = language === "KOREAN" ? "normal Korean Hangul spelling with correct spacing" : "normal English spelling";
+  return `You check the ${name} pronunciation of Mongolian learners.
 You get one short recording and the reference text the learner had to read.
 Rules:
-- transcript: write exactly what you hear, in normal English spelling.
+- transcript: write exactly what you hear, in ${spelling}.
 - feedback: 1-3 short sentences in Mongolian. Name the exact words or sounds that were unclear or different.
 - If the learner said everything clearly, say so.
 - Do not give a numeric score.
 
 Return only JSON with keys: transcript (string), feedback (array of strings).`;
+}
 
 /** Бичлэгийг Gemini-ээр сонсуулж, хэлсэн үгийг нь гаргуулна. */
-export async function checkSpeech(wav: Uint8Array, referenceText: string): Promise<SpeechCheck> {
+export async function checkSpeech(
+  wav: Uint8Array,
+  referenceText: string,
+  language = "ENGLISH",
+): Promise<SpeechCheck> {
   const ai = client();
   const response = await ai.models.generateContent({
     model: MODEL,
@@ -100,7 +118,7 @@ export async function checkSpeech(wav: Uint8Array, referenceText: string): Promi
       },
     ],
     config: {
-      systemInstruction: SPEECH_SYSTEM,
+      systemInstruction: speechSystem(language),
       responseMimeType: "application/json",
       temperature: 0.2,
     },
@@ -126,7 +144,7 @@ export async function translateToMongolian(text: string): Promise<string> {
     contents: [
       {
         role: "user",
-        parts: [{ text: `Translate this English text into natural Mongolian. Return only the translation.\n\n${text}` }],
+        parts: [{ text: `Translate this text into natural Mongolian. Return only the translation.\n\n${text}` }],
       },
     ],
     config: { temperature: 0.2 },

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { speak, useSpeech, type SpeechOutcome } from "@/lib/useSpeech";
 import { useRecorder } from "@/lib/useRecorder";
+import { speechLang, type Language } from "@/lib/languages";
 import type { PracticeItem } from "@/lib/practice";
 
 type ScoreResult = {
@@ -87,7 +88,18 @@ function Metric({ label, value }: { label: string; value: number }) {
   );
 }
 
-export default function PracticeStudio({ sentences, words, level }: { sentences: PracticeItem[]; words: PracticeItem[]; level: string }) {
+export default function PracticeStudio({
+  sentences,
+  words,
+  level,
+  language = "ENGLISH",
+}: {
+  sentences: PracticeItem[];
+  words: PracticeItem[];
+  level: string;
+  language?: Language;
+}) {
+  const lang = speechLang(language);
   const [mode, setMode] = useState<"sentence" | "word">(sentences.length ? "sentence" : "word");
   const [index, setIndex] = useState(0);
   const [engine, setEngine] = useState<"azure" | "gemini" | "browser" | null>(null);
@@ -131,7 +143,7 @@ export default function PracticeStudio({ sentences, words, level }: { sentences:
     [item],
   );
 
-  const speech = useSpeech(submitTranscript);
+  const speech = useSpeech(submitTranscript, lang);
 
   useEffect(() => {
     let active = true;
@@ -268,7 +280,7 @@ export default function PracticeStudio({ sentences, words, level }: { sentences:
           ) : null}
 
           <div className="mt-5 flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => speak(item.text)} className="btn btn-ghost !px-4 !py-2 text-sm">
+            <button type="button" onClick={() => speak(item.text, 0.85, lang)} className="btn btn-ghost !px-4 !py-2 text-sm">
               🔊 Сонсох
             </button>
             <button
@@ -374,7 +386,7 @@ export default function PracticeStudio({ sentences, words, level }: { sentences:
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => speak(item?.text ?? "")} className="btn btn-ghost !px-4 !py-2 text-sm">
+            <button type="button" onClick={() => speak(item?.text ?? "", 0.85, lang)} className="btn btn-ghost !px-4 !py-2 text-sm">
               🔊 Зөвийг сонсох
             </button>
             <button type="button" onClick={handleRecord} className="btn btn-primary !px-4 !py-2 text-sm" disabled={busy || listening}>

@@ -20,7 +20,12 @@ export default async function PracticePage() {
           </Link>
         </div>
       ) : (
-        <PracticeStudio sentences={data.sentences} words={data.words} level={data.level} />
+        <PracticeStudio
+          sentences={data.sentences}
+          words={data.words}
+          level={data.level}
+          language={data.language}
+        />
       )}
     </div>
   );

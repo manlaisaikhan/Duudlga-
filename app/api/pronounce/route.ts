@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/db";
 import { assessWithAzure, azureConfigured } from "@/lib/azure";
 import { checkSpeech, geminiConfigured } from "@/lib/gemini";
 import { savePracticeResult } from "@/lib/practice-save";
@@ -27,6 +28,9 @@ export async function POST(request: Request) {
   const userId = session?.user?.id;
   if (!userId) return NextResponse.json({ error: "Нэвтрэх шаардлагатай." }, { status: 401 });
 
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { language: true } });
+  const language = user?.language ?? "ENGLISH";
+
   const contentType = request.headers.get("content-type") ?? "";
 
   try {
@@ -44,7 +48,7 @@ export async function POST(request: Request) {
 
       const wav = new Uint8Array(await audio.arrayBuffer());
 
-      if (azureConfigured) {
+      if (azureConfigured && language === "ENGLISH") {
         const result = await assessWithAzure(wav, text);
 
         const saved = await savePracticeResult({
@@ -78,7 +82,7 @@ export async function POST(request: Request) {
       }
 
       // Gemini бичлэгийг сонсоод, оноог өөрсдийн харьцуулалтаар гаргана.
-      const heard = await checkSpeech(wav, text);
+      const heard = await checkSpeech(wav, text, language);
       if (!heard.transcript) {
         return NextResponse.json(
           { error: "Бичлэгээс үг сонсогдсонгүй. Микрофондоо ойрхон, чанга хэлээрэй." },

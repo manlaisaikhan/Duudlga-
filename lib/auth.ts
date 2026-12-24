@@ -36,6 +36,7 @@ export async function auth() {
       email: user.email,
       image: user.image,
       level: user.level,
+      language: user.language,
       xp: user.xp,
     },
   };

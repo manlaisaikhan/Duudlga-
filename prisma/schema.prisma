@@ -10,6 +10,11 @@ datasource db {
   provider = "postgresql"
 }
 
+enum Language {
+  ENGLISH
+  KOREAN
+}
+
 enum CefrLevel {
   A1
   A2
@@ -50,6 +55,7 @@ model User {
   emailVerified DateTime?
   image         String?
   level         CefrLevel?
+  language      Language  @default(ENGLISH)
   dailyGoal     Int       @default(10)
   xp            Int       @default(0)
   createdAt     DateTime  @default(now())
@@ -117,6 +123,7 @@ model Vocabulary {
   stressNote            String?
   level                 CefrLevel
   category              SkillCategory
+  language              Language      @default(ENGLISH)
   createdAt             DateTime      @default(now())
   updatedAt             DateTime      @updatedAt
 
@@ -126,6 +133,7 @@ model Vocabulary {
   favorites      FavoriteWord[]
 
   @@index([level, category])
+  @@index([language, level])
 }
 
 model Sentence {
@@ -138,6 +146,7 @@ model Sentence {
   stressNote         String?
   level              CefrLevel
   category           SkillCategory
+  language           Language      @default(ENGLISH)
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
 
@@ -146,6 +155,7 @@ model Sentence {
   progress       UserProgress[]
 
   @@index([level, category])
+  @@index([language, level])
 }
 
 model PracticeHistory {

@@ -30,8 +30,9 @@ export async function POST(request: Request) {
   if (!message) return NextResponse.json({ error: "Мессеж хоосон байна." }, { status: 400 });
   if (message.length > 1500) return NextResponse.json({ error: "Мессеж хэт урт байна." }, { status: 400 });
 
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { level: true } });
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { level: true, language: true } });
   const level = body.level ?? user?.level ?? "A1";
+  const language = user?.language ?? "ENGLISH";
 
   let conversationId = body.conversationId ?? null;
   if (conversationId) {
@@ -82,6 +83,7 @@ export async function POST(request: Request) {
       topic: conversation.topic ?? "Чөлөөт яриа",
       history,
       message,
+      language,
     });
 
     const [assistantMessage] = await Promise.all([

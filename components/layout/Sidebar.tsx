@@ -1,14 +1,16 @@
 import Link from "next/link";
 import { SignOutButton } from "@clerk/nextjs";
 import { levelInfo, type CefrLevel } from "@/lib/levels";
+import { languageInfo, type Language } from "@/lib/languages";
 import SidebarNav from "./SidebarNav";
 
 type Props = {
-  user: { name?: string | null; email?: string | null; image?: string | null; level: CefrLevel | null; xp: number };
+  user: { name?: string | null; email?: string | null; image?: string | null; level: CefrLevel | null; language?: Language; xp: number };
 };
 
 export default function Sidebar({ user }: Props) {
   const info = levelInfo(user.level);
+  const lang = languageInfo(user.language);
 
   return (
     <aside className="flex w-full shrink-0 flex-col gap-6 border-b border-white/10 bg-[#080f1d]/80 p-5 md:min-h-screen md:w-64 md:border-b-0 md:border-r">
@@ -37,7 +39,9 @@ export default function Sidebar({ user }: Props) {
             </div>
           </div>
           <div className="mt-3 flex items-center justify-between text-xs">
-            <span className="chip bg-white/5 text-slate-300">{info ? `${info.name} · ${info.title}` : "Түвшин сонгоогүй"}</span>
+            <span className="chip bg-white/5 text-slate-300">
+              {lang.flag} {lang.name} · {info ? info.name : "—"}
+            </span>
             <span className="font-semibold text-emerald-300">{user.xp} XP</span>
           </div>
         </div>

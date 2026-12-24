@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { speak } from "@/lib/useSpeech";
+import { languageInfo, speechLang, type Language } from "@/lib/languages";
 import type { ChatMessage } from "@/lib/conversations";
 
 const TOPICS = [
@@ -20,9 +21,22 @@ type Props = {
   level: string;
   initialMessages: ChatMessage[];
   geminiConfigured: boolean;
+  language?: Language;
 };
 
-export default function ChatPanel({ conversationId, topic, level, initialMessages, geminiConfigured }: Props) {
+export default function ChatPanel({
+  conversationId,
+  topic,
+  level,
+  initialMessages,
+  geminiConfigured,
+  language = "ENGLISH",
+}: Props) {
+  const lang = languageInfo(language);
+  const langCode = speechLang(language);
+  const examples = language === "KOREAN"
+    ? ["안녕하세요! 제 이름은 ...", "오늘 하루에 대해 이야기하고 싶어요.", "한국어로 연습하고 싶어요."]
+    : ["Hello! My name is ...", "I want to talk about my day.", "Can we practice for IELTS?"];
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [input, setInput] = useState("");
   const [pending, setPending] = useState(false);
@@ -132,7 +146,9 @@ export default function ChatPanel({ conversationId, topic, level, initialMessage
           ) : (
             <span className="chip bg-white/5 text-slate-300">{topic ?? selectedTopic}</span>
           )}
-          <span className="chip bg-white/5 text-slate-400">{level} түвшин</span>
+          <span className="chip bg-white/5 text-slate-400">
+            {lang.flag} {lang.name} · {level}
+          </span>
         </div>
         <span className={`chip ${geminiConfigured ? "bg-emerald-500/15 text-emerald-300" : "bg-amber-500/15 text-amber-200"}`}>
           {geminiConfigured ? "Gemini AI холбогдсон" : "Gemini тохируулаагүй"}
@@ -143,12 +159,13 @@ export default function ChatPanel({ conversationId, topic, level, initialMessage
         {messages.length === 0 ? (
           <div className="grid h-full place-items-center text-center">
             <div>
-              <p className="text-lg font-semibold">Англиар ярилцаж эхэлцгээе</p>
+              <p className="text-lg font-semibold">{lang.name} хэлээр ярилцаж эхэлцгээе</p>
               <p className="mt-2 max-w-sm text-sm text-slate-400">
-                Сэдэв сонгоод англиар бичээрэй. AI хариулахын зэрэгцээ алдааг засаж, монголоор тайлбарлана.
+                Сэдэв сонгоод {lang.name.toLowerCase()} хэлээр бичээрэй. AI хариулахын зэрэгцээ алдааг засаж,
+                монголоор тайлбарлана.
               </p>
               <div className="mt-4 flex flex-wrap justify-center gap-2">
-                {["Hello! My name is ...", "I want to talk about my day.", "Can we practice for IELTS?"].map((example) => (
+                {examples.map((example) => (
                   <button key={example} onClick={() => setInput(example)} className="chip border border-white/10 bg-white/5 text-slate-300">
                     {example}
                   </button>
@@ -191,7 +208,7 @@ export default function ChatPanel({ conversationId, topic, level, initialMessage
 
               {message.role === "assistant" ? (
                 <div className="flex flex-wrap items-center gap-2">
-                  <button onClick={() => speak(message.content)} className="text-xs text-slate-400 hover:text-white">
+                  <button onClick={() => speak(message.content, 0.85, langCode)} className="text-xs text-slate-400 hover:text-white">
                     🔊 Сонсох
                   </button>
                   <button
@@ -229,7 +246,7 @@ export default function ChatPanel({ conversationId, topic, level, initialMessage
             }
           }}
           rows={2}
-          placeholder="Англиар бичээрэй… (Enter — илгээх, Shift+Enter — шинэ мөр)"
+          placeholder={`${lang.name} хэлээр бичээрэй… (Enter — илгээх, Shift+Enter — шинэ мөр)`}
           className="flex-1 resize-none rounded-xl border border-white/10 bg-[#081426] px-4 py-3 text-sm outline-none focus:border-[#6ec1ff]/60"
         />
         <button onClick={send} disabled={pending || !input.trim()} className="btn btn-primary !px-5">

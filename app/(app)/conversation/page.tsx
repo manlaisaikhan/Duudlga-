@@ -40,6 +40,7 @@ export default async function ConversationPage({
           level={active?.level ?? user.level ?? "A1"}
           initialMessages={active?.messages ?? []}
           geminiConfigured={geminiConfigured}
+          language={user.language ?? "ENGLISH"}
         />
 
         <aside className="card h-fit space-y-2 p-4">

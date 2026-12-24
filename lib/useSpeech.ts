@@ -197,14 +197,15 @@ export function stopSpeaking() {
   }
 }
 
-function browserSpeak(clean: string, rate: number) {
+function browserSpeak(clean: string, rate: number, lang = "en-US") {
   if (typeof window === "undefined" || !window.speechSynthesis) return;
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(clean);
-  utterance.lang = "en-US";
+  utterance.lang = lang;
   utterance.rate = rate;
   const voices = window.speechSynthesis.getVoices();
-  const voice = voices.find((v) => v.lang === "en-US") ?? voices.find((v) => v.lang.startsWith("en"));
+  const prefix = lang.split("-")[0];
+  const voice = voices.find((v) => v.lang === lang) ?? voices.find((v) => v.lang.startsWith(prefix));
   if (voice) utterance.voice = voice;
   window.speechSynthesis.speak(utterance);
 }
@@ -215,15 +216,23 @@ function browserSpeak(clean: string, rate: number) {
  * 2. ChatTTS — CHATTTS_API_URL тохируулсан үед /api/tts
  * 3. Браузерын speechSynthesis — сүүлийн нөөц
  */
-export async function speak(text: string, rate = 0.85) {
+export async function speak(text: string, rate = 0.85, lang = "en-US") {
   if (typeof window === "undefined") return;
   const clean = text.replace(/[/]/g, " ").trim();
   if (!clean) return;
 
-  // Хэрэглэгчийн товшилтын үед AudioContext-ийг сэрээж авах (Safari/Chrome).
-  const context = getContext();
   stopSpeaking();
   const token = speakToken;
+
+  // tiny-voca болон ChatTTS нь зөвхөн англи хэлтэй тул бусад хэлэнд
+  // шууд браузерын дуу хоолойг ашиглана.
+  if (!lang.toLowerCase().startsWith("en")) {
+    browserSpeak(clean, rate, lang);
+    return;
+  }
+
+  // Хэрэглэгчийн товшилтын үед AudioContext-ийг сэрээж авах (Safari/Chrome).
+  const context = getContext();
 
   // 1. tiny-voca
   try {
@@ -269,5 +278,5 @@ export async function speak(text: string, rate = 0.85) {
   }
 
   if (token !== speakToken) return;
-  browserSpeak(clean, rate);
+  browserSpeak(clean, rate, lang);
 }

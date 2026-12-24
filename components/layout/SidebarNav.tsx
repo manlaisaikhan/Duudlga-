@@ -5,10 +5,11 @@ import { usePathname } from "next/navigation";
 
 const ITEMS = [
   { href: "/dashboard", label: "Хяналт", icon: "▦" },
+  { href: "/typing", label: "Бичих дасгал", icon: "✍️" },
   { href: "/practice", label: "Дасгал", icon: "🎙" },
   { href: "/vocabulary", label: "Үгийн сан", icon: "📚" },
   { href: "/conversation", label: "AI ярилцлага", icon: "💬" },
-  { href: "/onboarding?edit=1", label: "Түвшин солих", icon: "⚙" },
+  { href: "/onboarding?edit=1", label: "Хэл ба түвшин", icon: "⚙" },
 ];
 
 export default function SidebarNav() {

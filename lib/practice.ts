@@ -2,6 +2,7 @@ import "server-only";
 
 import { prisma } from "@/lib/db";
 import type { CefrLevel } from "@/lib/levels";
+import type { Language } from "@/lib/languages";
 
 export type PracticeItem = {
   id: string;
@@ -18,18 +19,21 @@ export type PracticeItem = {
   exampleTranslation?: string;
 };
 
-export async function getPracticeItems(userId: string): Promise<{ sentences: PracticeItem[]; words: PracticeItem[]; level: CefrLevel }> {
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { level: true } });
+export async function getPracticeItems(
+  userId: string,
+): Promise<{ sentences: PracticeItem[]; words: PracticeItem[]; level: CefrLevel; language: Language }> {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { level: true, language: true } });
   const level = (user?.level ?? "A1") as CefrLevel;
+  const language = (user?.language ?? "ENGLISH") as Language;
 
   const [sentences, words, sentenceProgress, wordProgress] = await Promise.all([
     prisma.sentence.findMany({
-      where: { level: { in: [level] } },
+      where: { level: { in: [level] }, language },
       orderBy: { text: "asc" },
       take: 40,
     }),
     prisma.vocabulary.findMany({
-      where: { level: { in: [level] } },
+      where: { level: { in: [level] }, language },
       orderBy: { word: "asc" },
       take: 60,
     }),
@@ -48,6 +52,7 @@ export async function getPracticeItems(userId: string): Promise<{ sentences: Pra
 
   return {
     level,
+    language,
     sentences: sentences.map((s) => ({
       id: s.id,
       kind: "sentence" as const,

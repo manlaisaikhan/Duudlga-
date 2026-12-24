@@ -22,7 +22,7 @@ export type Analysis = {
 function normalize(text: string): string[] {
   return text
     .toLowerCase()
-    .replace(/[^a-z' ]+/g, " ")
+    .replace(/[^\p{L}\p{N}' ]+/gu, " ")
     .split(/\s+/)
     .filter(Boolean);
 }

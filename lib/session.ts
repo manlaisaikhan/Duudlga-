@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
+import type { Language } from "@/lib/languages";
 
 export type SessionUser = {
   id: string;
@@ -7,6 +8,7 @@ export type SessionUser = {
   email?: string | null;
   image?: string | null;
   level: "A1" | "A2" | "B1" | "B2" | "C1" | "C2" | null;
+  language: Language;
   xp: number;
 };
 
