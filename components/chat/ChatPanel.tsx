@@ -499,13 +499,6 @@ export default function ChatPanel({
                   </div>
                 ) : null}
 
-                {message.suggestion ? (
-                  <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-left text-xs text-emerald-100">
-                    <span className="font-semibold text-emerald-200">Дараагийн хэллэг: </span>
-                    {message.suggestion}
-                  </div>
-                ) : null}
-
                 {message.role === "assistant" && message.newWords && message.newWords.length ? (
                   <div className="flex flex-wrap gap-2">
                     {message.newWords.map((item) => (
