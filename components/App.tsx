@@ -24,13 +24,13 @@ function parseCustom(text: string): Word[] {
     .map((line) => line.trim())
     .filter(Boolean)
     .map((line, i) => {
-      const [word, meaning] = line.split("|");
+      const [word, meaning, example] = line.split("|").map((part) => part.trim());
       return {
         id: `custom-${i}-${word.trim().toLowerCase()}`,
         text: word.trim(),
         ipa: "",
         mn: (meaning ?? "").trim(),
-        example: "",
+        example: (example ?? "").trim(),
         level: "beginner" as const,
         category: "daily" as const,
       };
@@ -199,13 +199,13 @@ export default function App() {
                 <div className="card mt-3 p-5">
                   <p className="text-sm font-semibold">Өөрийн үгс</p>
                   <p className="mt-1 text-xs text-slate-400">
-                    Нэг мөрөнд нэг үг. Утгыг “|” тэмдгээр нэмж болно. Жишээ: <code>journey | аялал</code>
+                    Нэг мөрөнд нэг үг. Формат: <code>уг | утга | өгүүлбэр</code>. Жишээ: <code>journey | аялал | We enjoy the journey.</code>
                   </p>
                   <textarea
                     value={customText}
                     onChange={(e) => setCustomText(e.target.value)}
                     rows={6}
-                    placeholder={"journey | аялал\nimprove | сайжруулах"}
+                    placeholder={"journey | аялал | We enjoy the journey.\nimprove | сайжруулах | I want to improve my English."}
                     className="mt-3 w-full rounded-xl border border-white/10 bg-[#081426] p-3 text-sm outline-none focus:border-[#6ec1ff]/60"
                   />
                   <p className="mt-2 text-xs text-slate-500">{customWords.length} үг бэлэн</p>
@@ -297,13 +297,14 @@ export default function App() {
           <section className="mx-auto max-w-4xl">
             <h2 className="text-2xl font-bold">Үгийн сан · {levelName(level)}</h2>
             <p className="mt-1 text-sm text-slate-400">Сонгосон түвшний бүх үг болон таны хамгийн сайн оноо.</p>
-            <div className="card mt-5 overflow-hidden">
-              <table className="w-full text-left text-sm">
+            <div className="card mt-5 overflow-x-auto">
+              <table className="w-full min-w-[760px] text-left text-sm">
                 <thead className="bg-white/5 text-xs uppercase tracking-wider text-slate-400">
                   <tr>
                     <th className="px-4 py-3">Үг</th>
                     <th className="px-4 py-3">Дуудлага</th>
                     <th className="px-4 py-3">Утга</th>
+                    <th className="px-4 py-3">Жишээ өгүүлбэр</th>
                     <th className="px-4 py-3 text-right">Хамгийн сайн</th>
                   </tr>
                 </thead>
@@ -317,6 +318,7 @@ export default function App() {
                         <td className="px-4 py-3 font-semibold">{w.text}</td>
                         <td className="px-4 py-3 text-[#6ec1ff]">{w.ipa || "—"}</td>
                         <td className="px-4 py-3 text-slate-400">{w.mn || "—"}</td>
+                        <td className="max-w-xs px-4 py-3 text-slate-300">{w.example || "—"}</td>
                         <td className="px-4 py-3 text-right">
                           {best ? (
                             <span className={best >= 70 ? "font-semibold text-emerald-300" : "font-semibold text-amber-300"}>
